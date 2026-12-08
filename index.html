@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>CRM MAG (protótipo)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
+  <link rel="stylesheet" href="assets/estilo.css?v=8">
+</head>
+<body>
+  <a class="pular" href="#principal">Ir para o conteúdo</a>
+  <div class="app">
+    <aside class="trilho" id="trilho" aria-label="Navegação e unidade"></aside>
+    <div class="area">
+      <p class="faixa-demo">Protótipo com dados fictícios. Nenhuma mensagem é enviada, e a IA é simulada.</p>
+      <header class="topo" id="topo"></header>
+      <main id="principal" class="principal" tabindex="-1">
+        <noscript>
+          <p>Este protótipo precisa de JavaScript ativado para funcionar.</p>
+        </noscript>
+      </main>
+    </div>
+  </div>
+  <aside id="roteiro" class="roteiro" hidden aria-labelledby="roteiro-titulo"></aside>
+  <dialog id="gaveta" class="gaveta"></dialog>
+  <dialog id="dialogo" class="dialogo"></dialog>
+  <dialog id="guia" class="guia"></dialog>
+  <div id="zona-perda" class="zona-perda" hidden>Solte aqui para marcar como perdido</div>
+  <div id="avisos" class="avisos" role="status" aria-live="polite"></div>
+
+  <script src="assets/dados.js?v=8"></script>
+  <script src="assets/graficos.js?v=8"></script>
+  <script src="assets/nucleo.js?v=8"></script>
+  <script src="assets/painel.js?v=8"></script>
+  <script src="assets/telas.js?v=8"></script>
+  <script src="assets/guia.js?v=8"></script>
+</body>
+</html>
