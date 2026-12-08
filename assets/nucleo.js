@@ -8,7 +8,7 @@
   const D = window.MAG_DADOS;
   const { DIA, HORA } = D;
   const CHAVE = 'mag-crm-prototipo-v1';
-  const VERSAO = 5;
+  const VERSAO = 6;
   const CRM = (window.CRM = {});
 
   /* ---------- Estado ---------- */
@@ -148,9 +148,14 @@
     if (cfg.etapas === 'abertos') alvo = negocios.filter((n) => n.status === 'aberto');
     else if (cfg.etapas === 'reativar') alvo = negocios.filter((n) => n.status === 'perdido' && n.motivoPerda === 'Sem retorno' && n.perdidoEm > Date.now() - 90 * DIA);
     else alvo = negocios;
+    // O convite da Prova de Bolsas não vai para quem está do 6º ao 8º ano no preparatório: a prova não vale para a série.
+    const semProva = cfg.modelo === 'convite_prova_bolsas' ? alvo.filter((n) => D.semTurmaTurbo(n.frente, (contato(n.contatoId) || {}).serie)) : [];
+    alvo = alvo.filter((n) => !semProva.includes(n));
     const ids = new Set(alvo.map((n) => n.contatoId));
     const contatos = contatosDaUnidade(p, cfg.unidade).filter((c) => ids.has(c.id));
+    const idsSemProva = new Set(semProva.map((n) => n.contatoId).filter((id) => !ids.has(id)));
     return {
+      foraDaSerie: contatosDaUnidade(p, cfg.unidade).filter((c) => idsSemProva.has(c.id)),
       incluidos: contatos.filter((c) => c.consentimento === 'sim'),
       semConsentimento: contatos.filter((c) => c.consentimento === 'nao'),
       descadastrados: contatos.filter((c) => c.consentimento === 'descadastrado'),
@@ -311,7 +316,7 @@
     n.etapaDesde = Date.now();
     n.historico.push({ etapa, em: Date.now(), por: perfil().nome });
     const e = f.etapas[etapa];
-    n.proximo = { texto: e.proximo, em: Date.now() + e.janelaH * HORA };
+    n.proximo = { texto: D.proximoDaEtapa(f, etapa, (contato(n.contatoId) || {}).serie, n.unidade), em: Date.now() + e.janelaH * HORA };
     if (n.followup) n.followup.em = Date.now() + e.janelaH * HORA;
     CRM.salvar();
     return true;
@@ -355,7 +360,7 @@
     n.etapa = 0;
     n.etapaDesde = Date.now();
     n.historico = [{ etapa: 0, em: Date.now(), por: perfil().nome }];
-    n.proximo = { texto: para.etapas[0].proximo, em: Date.now() + para.etapas[0].janelaH * HORA };
+    n.proximo = { texto: D.proximoDaEtapa(para, 0, (contato(n.contatoId) || {}).serie, n.unidade), em: Date.now() + para.etapas[0].janelaH * HORA };
     evento(n, `Passou de ${de.nome} para ${para.nome}. Não conta como perda.`);
     CRM.salvar();
   };
@@ -480,7 +485,7 @@
       historico: [{ etapa: 0, em: Date.now(), por: p.nome }], ganhoEm: null, perdidoEm: null, motivoPerda: null, motivoGanho: null,
       dono: p.papel === 'agent' ? p.nome : D.EQUIPE[u][0], origem: 'Cadastro manual', contatoId: 'ct-' + id, chance: 'media',
       objetivo: f.objetivos[0], primeiraRespostaMin: null,
-      proximo: { texto: f.etapas[0].proximo, em: Date.now() + f.etapas[0].janelaH * HORA },
+      proximo: { texto: D.proximoDaEtapa(f, 0, dados.serie, u), em: Date.now() + f.etapas[0].janelaH * HORA },
       followup: { em: Date.now() + f.etapas[0].janelaH * HORA, pausado: false },
       aguardandoAprovacao: false, perfilIA: null, notas: [], eventos: [],
     };
@@ -510,9 +515,19 @@
     pas: ['Posso reservar uma aula experimental do PAS para {aluno}?', 'Posso confirmar a aula experimental?', 'Como foi a aula para {aluno}?', 'Conseguiram conversar sobre a proposta?'],
   };
 
+  // Do 6º ao 8º ano no preparatório, o convite é a Turma de Aceleração (só na Asa Norte) ou o folder do Método Turbo.
+  const conviteSemTurbo = (n, c) => (n.unidade === 'an'
+    ? `Posso te enviar a ficha da Turma de Aceleração, que prepara ${oAluno(c)} para o 9º Turbo?`
+    : 'Posso te enviar o folder do Método Turbo, com o caminho até o 9º Turbo?');
+  const semTurboNoInicio = (n, c) => n.etapa === 0 && D.semTurmaTurbo(n.frente, c && c.serie);
+  function perguntaDaEtapa(n, c) {
+    if (semTurboNoInicio(n, c)) return conviteSemTurbo(n, c);
+    return (PERGUNTA_POR_ETAPA[n.frente][n.etapa] || 'Posso te ajudar com mais alguma informação?').replace('{aluno}', oAluno(c));
+  }
+
   CRM.followupTexto = function (n) {
     const c = contato(n.contatoId);
-    const pergunta = (PERGUNTA_POR_ETAPA[n.frente][n.etapa] || 'Posso te ajudar com mais alguma informação?').replace('{aluno}', oAluno(c));
+    const pergunta = perguntaDaEtapa(n, c);
     return `Oi, ${primeiroNome(c.responsavel)}! Tudo bem? ${pergunta}`;
   };
 
@@ -533,12 +548,13 @@
     const r = (bolhas, extra) => Object.assign({ bolhas, alerta: null, fonte: null }, extra || {});
     // Agenda: se a frente tem horário para marcar (Prova de Bolsas, visita, diagnóstico...), a IA oferece vagas reais.
     const ag = CRM.agenda;
-    const tipoAg = ag ? ag.tipoParaAgendar(n) : null;
+    // Do 6º ao 8º ano, no primeiro contato, a IA não oferece a Prova de Bolsas.
+    const tipoAg = ag && !semTurboNoInicio(n, c) ? ag.tipoParaAgendar(n) : null;
     const T = tipoAg ? ag.TIPOS[tipoAg] : null;
 
     // Família quieta (ou última mensagem dela já antiga): a sugestão é um follow-up curto.
     if (!ultima || ultima.de !== 'familia' || Date.now() - ultima.em > 24 * HORA) {
-      const pergunta = (PERGUNTA_POR_ETAPA[f.id][n.etapa] || 'Posso te ajudar com mais alguma informação?').replace('{aluno}', oAluno(c));
+      const pergunta = perguntaDaEtapa(n, c);
       return r([`Oi, ${nome}! Tudo bem?`, pergunta], { fonte: 'Etapa do funil' });
     }
     if (/falar com (alguem|uma pessoa|o responsavel|a coordenacao)|atendente|reclama|insatisf|cancelar|humano/.test(t)) {
@@ -554,7 +570,8 @@
         fonte: 'Prova de Bolsas 2027',
       });
     }
-    if (/bolsa|desconto|50 ?%|metade|garantid|preco|valor|mensalidade|quanto custa|irmao/.test(t)) {
+    const semNomeDaProva = t.replace(/prova de bolsas?( 2027)?/g, 'prova');
+    if (/bolsa|desconto|50 ?%|metade|garantid|preco|valor|mensalidade|quanto custa|irmao/.test(semNomeDaProva)) {
       // Depois da decisão da gerência, a IA oferece só o que foi aprovado (ou explica a recusa).
       const assunto = /bolsa|50 ?%|garantid/.test(t) ? 'condição de bolsa' : 'pedido de desconto';
       const dec = !o.mensagens && n.decisao && n.decisao.assunto === assunto && Date.now() - n.decisao.em < 7 * DIA ? n.decisao : null;
@@ -588,6 +605,10 @@
     if (citada) {
       return r(['O MAG PAS 1, 2 e 3 aprofunda os conteúdos de cada série do Ensino Médio para a etapa do PAS/UnB. O PAS 3 também prepara para vestibular e ENEM.', `Posso reservar uma aula experimental para ${oA}?`], { fonte: 'MAG PAS' });
     }
+    // Do 6º ao 8º ano, quem pergunta da prova ouve para quem ela vale e recebe o convite da série.
+    if (semTurboNoInicio(n, c) && /prova|edital|inscri/.test(t)) {
+      return r([`A Prova de Bolsas 2027 vale para o 3º, 4º, 5º e 9º Turbo. Pela série ${doA}, a prova vale a partir do 9º ano.`, conviteSemTurbo(n, c)], { fonte: 'Prova de Bolsas 2027' });
+    }
     // Pergunta sobre o Método Turbo: é o método do preparatório, e a turma vem da série.
     if (n.frente === 'prepcm' && /turbo/.test(t) && !/horario|turno|manha|tarde|noite|que horas/.test(t)) {
       const turma = D.turmaTurbo(c.serie);
@@ -596,7 +617,7 @@
         : rumo ? `Do 6º ao 8º ano não há turma Turbo: ${oA} segue ${turma}.`
           : `Pela série ${doA}, a turma é o ${turma}.`;
       // A Prova de Bolsas vale para as turmas Turbo; do 6º ao 8º ano, a IA não a oferece.
-      return r([`O Método Turbo é o método do nosso preparatório para os colégios militares. ${pela}`, tipoAg === 'prova' && !rumo ? `Posso agendar a Prova de Bolsas para ${oA}?` : 'Posso te enviar o folder do Método Turbo?'], { fonte: 'Método Turbo' });
+      return r([`O Método Turbo é o método do nosso preparatório para os colégios militares. ${pela}`, rumo ? conviteSemTurbo(n, c) : tipoAg === 'prova' ? `Posso agendar a Prova de Bolsas para ${oA}?` : 'Posso te enviar o folder do Método Turbo?'], { fonte: 'Método Turbo' });
     }
     if (/resultado/.test(t)) {
       return r([`Oi, ${nome}! O resultado sai pela coordenação, e eu te aviso por aqui assim que estiver disponível.`, 'Quer que eu já reserve um horário para conversarmos sobre ele?'], { fonte: 'Prova de Bolsas 2027' });
@@ -638,6 +659,7 @@
         const outras = ag.vagas(n.unidade, tipoAg, { qtd: 2 });
         if (outras.length) return r([`${nome}, nesse dia não temos horário para ${T.frase(doA)}.`, `Tenho ${ag.listaTexto(outras)}. Qual fica melhor?`], { fonte: 'Agenda da unidade' });
       }
+      if (semTurboNoInicio(n, c)) return r([`Combinado, ${nome}! Vou ver esse horário com a coordenação e te confirmo por aqui.`], { fonte: null });
       return r([`Combinado, ${nome}! Vou reservar e te mando a confirmação por aqui.`], { fonte: 'Agenda da unidade' });
     }
     if (T && /visita|conhecer|agendar|marcar|aula experimental|diagnostico|coordenacao|prova/.test(t)) {

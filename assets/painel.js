@@ -377,7 +377,7 @@
         <button type="button" class="btn-primario" data-acao="nova-campanha">Nova campanha</button></div>${listaHTML}` };
     }
 
-    const pub = CRM.publicoCampanha({ unidade: u, frentes: ed.frentes, etapas: ed.etapas }, p);
+    const pub = CRM.publicoCampanha({ unidade: u, frentes: ed.frentes, etapas: ed.etapas, modelo: ed.modelo }, p);
     const modelo = MODELOS[ed.modelo];
     const previa = modelo.texto.replace('{{nome}}', 'Patrícia').replace('{{unidade}}', unidade(u).nome);
     const html = `
@@ -406,6 +406,7 @@
           <ul class="resumo-lista">
             <li>${fmt(pub.semConsentimento.length)} ficam de fora por não terem autorizado avisos</li>
             <li>${fmt(pub.descadastrados.length)} ficam de fora porque pediram para sair</li>
+            ${pub.foraDaSerie.length ? `<li>${fmt(pub.foraDaSerie.length)} ficam de fora por estarem do 6º ao 8º ano: a Prova de Bolsas não vale para a série</li>` : ''}
             <li>Somente contatos do ${esc(unidade(u).nome)}. Famílias de outras unidades não entram em nenhuma lista desta unidade.</li>
           </ul>
           <p class="resumo-custo">Custo estimado: <strong>R$ ${(pub.incluidos.length * CUSTO_MSG).toFixed(2).replace('.', ',')}</strong><br>
@@ -432,7 +433,7 @@
     agendar() {
       const ed = CRM.S.ui.campanhaEditando;
       const u = unidadeAtiva();
-      if (!ed || !ed.nome.trim() || !CRM.publicoCampanha({ unidade: u, frentes: ed.frentes, etapas: ed.etapas }, perfil())?.incluidos.length) return false;
+      if (!ed || !ed.nome.trim() || !CRM.publicoCampanha({ unidade: u, frentes: ed.frentes, etapas: ed.etapas, modelo: ed.modelo }, perfil())?.incluidos.length) return false;
       const dados = { nome: ed.nome.trim(), status: 'Agendada (simulação)', frentes: ed.frentes, etapas: ed.etapas, modelo: ed.modelo };
       const rascunho = ed.id && CRM.S.campanhas.find((x) => x.id === ed.id && x.unidade === u);
       if (rascunho) Object.assign(rascunho, dados);

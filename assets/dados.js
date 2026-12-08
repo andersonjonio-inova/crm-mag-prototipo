@@ -175,6 +175,13 @@
     if ([3, 4, 5, 9].includes(a)) return `${a}º Turbo`;
     return a >= 6 && a <= 8 ? 'rumo ao 9º Turbo' : null;
   }
+  // Do 6º ao 8º ano não há turma Turbo, e a Prova de Bolsas não vale para a série. O primeiro convite é outro:
+  // na Asa Norte, a Turma de Aceleração; em Águas Claras, que não tem a Aceleração, o folder do Método Turbo.
+  const semTurmaTurbo = (fid, serie) => fid === 'prepcm' && /^rumo/.test(turmaTurbo(serie) || '');
+  function proximoDaEtapa(f, etapa, serie, u) {
+    if (etapa === 0 && semTurmaTurbo(f.id, serie)) return u === 'an' ? 'Apresentar a Turma de Aceleração' : 'Enviar o folder do Método Turbo';
+    return f.etapas[etapa].proximo;
+  }
   const ofereceFrente = (u, fid) => FRENTES.some((f) => f.id === fid && f.unidades.includes(u));
 
   const ORIGENS = ['Formulário Prova de Bolsas', 'WhatsApp direto', 'Anúncio Instagram', 'Anúncio Google', 'Indicação', 'Site'];
@@ -321,7 +328,7 @@
         ganhoEm: status === 'ganho' ? fimEm : null, perdidoEm: status === 'perdido' ? fimEm : null,
         motivoPerda, motivoGanho: status === 'ganho' ? escolher(r, frenteFixa ? MOTIVOS_GANHO.filter((m) => !/Prova de Bolsas/.test(m)) : MOTIVOS_GANHO) : null,
         dono, origem, contatoId, chance, objetivo, primeiraRespostaMin,
-        proximo: status === 'aberto' ? { texto: frente.etapas[etapa].proximo, em: etapaDesde + janela * HORA } : null,
+        proximo: status === 'aberto' ? { texto: proximoDaEtapa(frente, etapa, serie, u.id), em: etapaDesde + janela * HORA } : null,
         followup: status === 'aberto' ? { em: Math.max(agora + 2 * HORA, etapaDesde + janela * HORA), pausado: false } : null,
         aguardandoAprovacao: false, perfilIA: null, notas: [], eventos: [],
       });
@@ -350,7 +357,7 @@
     destaque.negocios.forEach((n) => negocios.push(n));
 
     return {
-      versao: 5,
+      versao: 6,
       base: agora,
       negocios,
       contatos,
@@ -431,7 +438,7 @@
       conversa: [
         [98, 'familia', 'Boa tarde! Uma amiga indicou o MAG. A Sofia está no 8º ano e queremos mais preparação para o Ensino Médio. Vocês têm vaga no 9º Turbo em 2027?'],
         [97.8, 'equipe', 'Boa tarde, Roberto! Que bom que veio por indicação. Temos turmas do 9º Turbo em 2027, sim.', { por: 'Ana Ribeiro' }],
-        [97.8, 'equipe', 'Com a Prova de Bolsas 2027, a Sofia concorre a até 50% de desconto no 9º Turbo. Tenho quarta às 14h ou sábado às 8h. Qual fica melhor?', { por: 'Ana Ribeiro', ia: true }],
+        [97.8, 'equipe', 'Com a Prova de Bolsas 2027, a Sofia concorre a até 50% de desconto no 9º Turbo. Tenho quarta às 14h ou sábado às 8h. Qual fica melhor?', { por: 'Ana Ribeiro' }],
         [70.2, 'familia', 'Quarta às 14h fica ótimo.'],
         [70, 'sistema', 'Prova de Bolsas agendada para quarta, às 14h.'],
         [3, 'familia', 'Vocês têm transporte escolar ou alguma parceria com van?'],
@@ -536,6 +543,6 @@
   }
 
   window.MAG_DADOS = {
-    DIA, HORA, UNIDADES, PAPEIS, PERFIS, EQUIPE, GERENTE, FRENTES, frentesDaUnidade, ofereceFrente, turmaTurbo, ORIGENS, MOTIVOS_GANHO, BASE_CONHECIMENTO, gerar,
+    DIA, HORA, UNIDADES, PAPEIS, PERFIS, EQUIPE, GERENTE, FRENTES, frentesDaUnidade, ofereceFrente, turmaTurbo, semTurmaTurbo, proximoDaEtapa, ORIGENS, MOTIVOS_GANHO, BASE_CONHECIMENTO, gerar,
   };
 })();

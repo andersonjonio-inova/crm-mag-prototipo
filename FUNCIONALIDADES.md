@@ -45,7 +45,7 @@ O Método Turbo não é uma frente à parte: é o método do Prep. Colégios Mil
 | Série | Turma no preparatório |
 |---|---|
 | 3º, 4º e 5º ano | 3º, 4º e 5º Turbo, rumo ao 6º ano do CMB, do CMT e do CMDP II. No 5º ano, a Turma Fênix é a outra opção. |
-| 6º ao 8º ano | Não há turma Turbo: o card mostra "rumo ao 9º Turbo", e a caixa de turmas indica a Turma de Aceleração. |
+| 6º ao 8º ano | Não há turma Turbo: o card mostra "rumo ao 9º Turbo", e a caixa de turmas indica a Turma de Aceleração. A Prova de Bolsas não vale para a série, então o primeiro convite é outro: a ficha da Turma de Aceleração na Asa Norte e o folder do Método Turbo em Águas Claras. |
 | 9º ano | 9º Turbo, rumo à 1ª série do Ensino Médio dos colégios militares. |
 
 A Turma Fênix, a Turma de Aceleração e o Reforço não são frentes: ficam numa caixa dentro do card (veja a [seção 12](#12-trilha-do-mag-mag-pas-e-turmas-complementares)). Fênix e Aceleração só existem na Asa Norte; o Reforço, nas duas unidades.
@@ -227,7 +227,8 @@ O que a IA faz em cada situação:
 | Pergunta que a base não responde | Diz que vai confirmar com a equipe, em vez de inventar. |
 | Pedido para falar com uma pessoa ou reclamação | Passa a conversa para a gerência, com o resumo do caso. |
 | Pedido de horário | Procura vaga na agenda da unidade. "Enviar e reservar" envia a resposta, coloca a reserva na Agenda, avança o card e programa o lembrete da véspera. No preparatório, o horário é o da Prova de Bolsas. |
-| Pergunta sobre o Método Turbo | Explica que é o método do preparatório e diz a turma pela série do aluno. Oferece agendar a Prova de Bolsas; do 6º ao 8º ano, oferece o folder. |
+| Pergunta sobre o Método Turbo | Explica que é o método do preparatório e diz a turma pela série do aluno. Oferece agendar a Prova de Bolsas. |
+| Família do 6º ao 8º ano no primeiro contato | Não oferece a Prova de Bolsas. Se a família pergunta da prova, explica que ela vale a partir do 9º ano. O convite e o follow-up oferecem a ficha da Turma de Aceleração (Asa Norte) ou o folder do Método Turbo (Águas Claras). |
 | Pergunta sobre uma turma complementar ou o MAG PAS | Responde com a ficha publicada: público, dias, horários e unidade. |
 | Depois de uma decisão da gerência | Oferece só a condição aprovada, ou explica a recusa. |
 
@@ -284,7 +285,7 @@ Só a gerência cria campanhas, e cada campanha vale para uma unidade.
 
 - **Frentes**: só as da unidade.
 - **Quem recebe**: negócios em aberto, perdidos por falta de retorno nos últimos 90 dias, ou todos os contatos das frentes.
-- **Resumo do público**: quantas famílias recebem e quantas ficam de fora, separando quem não autorizou avisos de quem pediu para sair.
+- **Resumo do público**: quantas famílias recebem e quantas ficam de fora, separando quem não autorizou avisos de quem pediu para sair. No convite para a Prova de Bolsas, ficam de fora também as famílias do 6º ao 8º ano, porque a prova não vale para a série.
 - **Modelos**: convite para a Prova de Bolsas, lembrete da Prova de Bolsas e retomar contato. Todos terminam com a opção de responder SAIR.
 - **Prévia** da mensagem e **custo estimado**, a R$ 0,32 por mensagem de marketing (referência de 2026, a confirmar na tabela oficial da Meta).
 - **Agendar envio**: no protótipo, só registra a campanha e a auditoria.
