@@ -131,7 +131,7 @@
         ${cartaoGrafico('g-abandono', 'Abandono por etapa', 'Quantos leads do período chegaram a cada etapa. Cada frente tem as suas.', { largo: true })}
         ${cartaoGrafico('g-perdas', 'Motivos de perda', 'Motivo obrigatório escolhido pela equipe ao marcar a perda.')}
         ${cartaoGrafico('g-gargalos', 'Gargalos da jornada', `Tempo médio parado em cada etapa. ${esfriandoAgora} negócio${esfriandoAgora === 1 ? '' : 's'} esfriando agora.`)}
-        ${cartaoGrafico('g-turmas', 'Turmas complementares', 'Fênix, Aceleração e Reforço indicados a quem chegou no período pelo Colégio MAG, pelos Colégios Militares ou pelo Turbo. Fênix e Aceleração só na Asa Norte. Mensalidades de exemplo, ainda a confirmar com a MAG.', { largo: true })}
+        ${cartaoGrafico('g-turmas', 'Turmas complementares', 'Fênix, Aceleração e Reforço indicados a quem chegou no período pelo Colégio MAG ou pelo Prep. Colégios Militares. Fênix e Aceleração só na Asa Norte. Mensalidades de exemplo, ainda a confirmar com a MAG.', { largo: true })}
       </div>
       <section class="cartao-grafico largo" aria-labelledby="g-equipe-t">
         <header class="cartao-grafico-cab"><div><h3 id="g-equipe-t">Desempenho das equipes</h3><p>Leads que cada pessoa recebeu no período e o que aconteceu com eles.</p></div></header>
@@ -240,7 +240,7 @@
     const est = CRM.trilha.estatisticas(comCaixa);
     const soma = (k) => est.reduce((t, x) => t + x[k], 0);
     gt.textContent = '';
-    if (!comCaixa.length) gt.textContent = 'As turmas complementares ficam no Colégio MAG, no Prep. Colégios Militares e no Método Turbo. Escolha uma dessas frentes, ou todas.';
+    if (!comCaixa.length) gt.textContent = 'As turmas complementares ficam no Colégio MAG e no Prep. Colégios Militares. Escolha uma dessas frentes, ou todas.';
     else {
       gt.innerHTML = `<div class="turmas-painel">
         <dl class="turmas-kpis">
@@ -421,7 +421,7 @@
   };
 
   CRM.campanhas = {
-    nova() { CRM.S.ui.campanhaEditando = { nome: '', frentes: ['prepcm', 'turbo'], etapas: 'abertos', modelo: 'lembrete_prova_bolsas' }; },
+    nova() { CRM.S.ui.campanhaEditando = { nome: '', frentes: ['prepcm'], etapas: 'abertos', modelo: 'lembrete_prova_bolsas' }; },
     // Abre um rascunho da própria unidade; rascunho de outra unidade não abre.
     editar(id) {
       const c = CRM.S.campanhas.find((x) => x.id === id && x.unidade === unidadeAtiva() && x.status === 'Rascunho');
@@ -528,7 +528,7 @@
     },
     {
       titulo: 'Um funil por frente, de arrastar', status: 'configurar',
-      criterio: 'Cinco frentes com etapas e vocabulário próprios, e cada unidade vê só as que oferece: o Colégio MAG fica em Águas Claras e o Curso Seleção na Asa Norte. Mover um lead é um arrasto, como no Trello.',
+      criterio: 'Quatro frentes com etapas e vocabulário próprios, e cada unidade vê só as que oferece: o Colégio MAG fica em Águas Claras e o Curso Seleção na Asa Norte. O Método Turbo é o método do Prep. Colégios Militares, e o card mostra a turma pela série. Mover um lead é um arrasto, como no Trello.',
       mostrar: () => CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'prepcm' }),
     },
     {
@@ -554,17 +554,17 @@
     {
       titulo: 'Follow-up automático e “esfriando”', status: 'pronto',
       criterio: 'Cada etapa tem uma janela. Passou dela, o card avisa e o follow-up sai sem ação humana.',
-      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'turbo' }); CRM.ui.abrirGaveta('d-camila'); },
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'prepcm' }); CRM.ui.abrirGaveta('d-camila'); },
     },
     {
       titulo: 'Motivo de perda obrigatório', status: 'pronto',
       criterio: 'Não dá para perder sem escolher o motivo. O banco do DeskcommCRM recusa a perda sem motivo.',
-      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'turbo' }); CRM.ui.perder('d-camila'); },
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'prepcm' }); CRM.ui.perder('d-camila'); },
     },
     {
       titulo: 'Trocar de frente sem contar como perda', status: 'pronto',
-      criterio: 'Uma família do Turbo que passa para o Preparatório continua a mesma jornada. A troca só oferece as frentes da unidade.',
-      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'turbo' }); CRM.ui.trocarFrente('d-roberto'); },
+      criterio: 'Quem estava no Prep. Colégios Militares e decide pelo Curso Seleção continua a mesma jornada. A troca só oferece as frentes da unidade.',
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'prepcm' }); CRM.ui.trocarFrente('d-roberto'); },
     },
     {
       titulo: 'Campanha só da unidade, só com consentimento', status: 'pronto',
@@ -584,7 +584,7 @@
     {
       titulo: 'Transferir família entre unidades', status: 'desenvolver',
       criterio: 'A família que mudou de bairro troca de unidade com registro de auditoria. A outra equipe passa a não vê-la. Se a frente não existe no destino, como o Curso Seleção em Águas Claras, a família escolhe a frente de lá.',
-      mostrar: () => { CRM.ir({ perfil: 'helena', unidade: 'an', tela: 'funil', frente: 'turbo' }); CRM.ui.transferir('d-roberto'); },
+      mostrar: () => { CRM.ir({ perfil: 'helena', unidade: 'an', tela: 'funil', frente: 'prepcm' }); CRM.ui.transferir('d-roberto'); },
     },
     /* Além dos requisitos: primeira onda */
     {
@@ -594,9 +594,9 @@
       mostrar: () => CRM.ir({ perfil: 'ana', tela: 'meudia' }),
     },
     {
-      onda: 1, titulo: 'A IA marca a visita na conversa', status: 'configurar',
+      onda: 1, titulo: 'A IA marca horário na conversa', status: 'configurar',
       criterio: 'A IA oferece horários reais da agenda da unidade. Ao enviar, a reserva entra na Agenda, o card avança e o lembrete da véspera fica programado.',
-      como: 'A Camila responde “Pode ser no sábado de manhã?”. Clique em “Enviar e reservar” e depois abra a Agenda.',
+      como: 'A Camila responde “Pode ser no sábado de manhã?”. Clique em “Enviar e reservar”: a IA agenda a Prova de Bolsas do Davi no sábado às 8h. Depois abra a Agenda.',
       mostrar: () => {
         CRM.ir({ perfil: 'ana', tela: 'conversas', conversa: 'd-camila' });
         const n = CRM.abrirNegocio('d-camila');
@@ -646,7 +646,7 @@
       onda: 2, titulo: 'De onde veio cada dado da IA', status: 'desenvolver',
       criterio: 'Cada campo do perfil preenchido pela IA tem ✦ e a origem, como “lido na mensagem de 12/11, 14h”. Campo corrigido por uma pessoa fica com o nome dela, e a IA não o troca mais.',
       como: 'Passe o mouse sobre a origem para ver o trecho da conversa. A escola da Sofia foi corrigida pela Ana; use “Corrigir” em outro campo.',
-      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'turbo' }); CRM.ui.abrirGaveta('d-roberto'); rolarGaveta('g-ia'); },
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'prepcm' }); CRM.ui.abrirGaveta('d-roberto'); rolarGaveta('g-ia'); },
     },
     {
       onda: 2, titulo: 'Aprovação de bolsa pelo WhatsApp da gerente', status: 'configurar',
@@ -702,11 +702,11 @@
     {
       onda: 2, titulo: 'Anotação fixada no topo', status: 'pronto',
       criterio: '“O irmão da Sofia já estuda na unidade” fica no topo do card aberto e aparece no card do funil.',
-      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'turbo' }); CRM.ui.abrirGaveta('d-roberto'); },
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'prepcm' }); CRM.ui.abrirGaveta('d-roberto'); },
     },
     {
       onda: 2, titulo: 'Respostas rápidas com arquivo', status: 'configurar',
-      criterio: 'Além de textos prontos, o edital em PDF, o vídeo da unidade e o folder do Turbo, aprovados pela coordenação.',
+      criterio: 'Além de textos prontos, o edital em PDF, o vídeo da unidade e o folder do Método Turbo, aprovados pela coordenação.',
       mostrar: () => {
         CRM.ir({ perfil: 'ana', tela: 'conversas', conversa: 'd-patricia' });
         const d = document.querySelector('.rapidas');
@@ -722,9 +722,9 @@
     },
     {
       onda: 3, titulo: 'Turmas complementares no card', status: 'desenvolver',
-      criterio: 'Turma Fênix, Turma de Aceleração e Reforço ficam numa caixa no card do Colégio MAG, dos Colégios Militares e do Método Turbo. Só aparecem as turmas que cabem na série, a caixa mostra o que a trilha do MAG indica agora e no ano seguinte, e cada turma vai de Interesse a Matriculado. Fênix e Aceleração existem só na Asa Norte: a IA só sugere o que a unidade do card oferece.',
+      criterio: 'Turma Fênix, Turma de Aceleração e Reforço ficam numa caixa no card do Colégio MAG e do Prep. Colégios Militares. Só aparecem as turmas que cabem na série, a caixa mostra o que a trilha do MAG indica agora e no ano seguinte, e cada turma vai de Interesse a Matriculado. Fênix e Aceleração existem só na Asa Norte: a IA só sugere o que a unidade do card oferece.',
       como: 'A Sofia está no 8º ano e quer o 9º Turbo. A IA leu “mais preparação para o Ensino Médio” na conversa do Roberto e sugere a Turma de Aceleração. Clique em “Adicionar ao card” e depois em “Enviar a ficha pela conversa”.',
-      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'turbo' }); CRM.ui.abrirGaveta('d-roberto'); rolarGaveta('g-turmas'); },
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'prepcm' }); CRM.ui.abrirGaveta('d-roberto'); rolarGaveta('g-turmas'); },
     },
     {
       onda: 3, titulo: 'Turmas no funil: selo, filtro e visão', status: 'desenvolver',

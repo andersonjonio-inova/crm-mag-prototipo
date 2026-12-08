@@ -821,12 +821,11 @@ body.guia-aberto { overflow: hidden; }
 .agenda-dia-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 0 2px 8px; }
 .agenda-dia-cab h2 { font: 600 20px/1.1 var(--f-titulo); color: var(--azul-noite); }
 .agenda-dia-cab p { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--suave); }
-.agenda-prova-dia { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; padding: 6px 8px; background: var(--amarelo-palido); color: var(--amarelo-tinta); border-radius: var(--r-controle); font-size: 13px; font-weight: 600; }
 .agenda-horarios { display: grid; gap: 8px; }
 /* A cor da borda identifica o tipo; o nome do tipo está sempre escrito. Paleta validada para daltonismo. */
 .agenda-horario { --tipo: var(--azul); padding: 8px 10px; background: var(--branco); border: 1px solid var(--linha); border-left: 4px solid var(--tipo); border-radius: var(--r-controle); }
 .agenda-horario[data-tipo="visita"] { --tipo: #0752A8; }
-.agenda-horario[data-tipo="aula"] { --tipo: #E0A100; }
+.agenda-horario[data-tipo="prova"] { --tipo: #E0A100; }
 .agenda-horario[data-tipo="diagnostico"] { --tipo: #009A8E; }
 .agenda-horario-passado { background: var(--papel); }
 .agenda-horario-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 13px; }

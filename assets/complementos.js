@@ -150,7 +150,7 @@
       const dias = Math.floor((Date.now() - n.etapaDesde) / DIA);
       const partes = [`em “${f.etapas[n.etapa].nome}” ${dias < 1 ? 'desde hoje' : `há ${dias} ${dias === 1 ? 'dia' : 'dias'}`}`, ROTULO_CHANCE[n.chance].toLowerCase()];
       const r = CRM.agenda && CRM.agenda.reservaFutura(n.id);
-      if (r) partes.push(`${CRM.agenda.TIPOS[r.tipo].nome.replace(/^\p{Lu}/u, (c) => c.toLowerCase())} ${CRM.agenda.quandoTexto(r.inicio)}`);
+      if (r) partes.push(`${CRM.agenda.nomeNaFrase(r.tipo)} ${CRM.agenda.quandoTexto(r.inicio)}`);
       if (CRM.esfriando(n)) partes.push('esfriando');
       itens.push({ rotulo: 'Onde está', texto: cap(partes.join(', ')) + '.' });
     } else {
@@ -297,12 +297,14 @@
   const mostra = (campo) => (prefs().compacto ? NO_COMPACTO.includes(campo) : prefs().campos.includes(campo));
 
   // Mensalidades de referência, valores de exemplo para a soma das colunas. A MAG ainda vai confirmar os valores.
-  const MENSALIDADE = { prepcm: 690, turbo: 480, carreiras: 790, pas: 520 };
+  // No Prep. Colégios Militares, o valor segue a turma do Método Turbo: 3º e 4º Turbo; 5º e 9º Turbo.
+  const MENSALIDADE = { carreiras: 790, pas: 520 };
   function mensalidade(n) {
-    if (n.frente !== 'colegio') return MENSALIDADE[n.frente] || 0;
     const s = contato(n.contatoId).serie || '';
-    if (/série/.test(s)) return 1690;
     const ano = parseInt(s, 10);
+    if (n.frente === 'prepcm') return /ano/.test(s) && ano <= 4 ? 480 : 690;
+    if (n.frente !== 'colegio') return MENSALIDADE[n.frente] || 0;
+    if (/série/.test(s)) return 1690;
     return ano && ano <= 5 ? 1250 : 1450;
   }
   function somaColunaHTML(lista, ganho) {
@@ -319,7 +321,7 @@
     { id: 'eq-turmas', nome: 'Oferecer turma complementar', filtros: { turmas: true } },
   ];
   const FILTROS = [['chance', 'Chance alta'], ['esfriando', 'Esfriando'], ['aguardando', 'Família aguardando'], ['turmas', 'Turma complementar']];
-  // O filtro de turmas só existe nas frentes que têm a caixa (Colégio, Colégios Militares e Turbo).
+  // O filtro de turmas só existe nas frentes que têm a caixa (Colégio MAG e Prep. Colégios Militares).
   const filtroValeAqui = (k) => k !== 'turmas' || !CRM.trilha || CRM.trilha.temCaixa(CRM.S.ui.frente);
   function visoesVisiveis(p, u) {
     const salvas = (CRM.S.visoes || []).filter((v) => v.unidade === u && (v.equipe || v.dono === p.id));

@@ -8,7 +8,7 @@
   const D = window.MAG_DADOS;
   const { DIA, HORA } = D;
   const CHAVE = 'mag-crm-prototipo-v1';
-  const VERSAO = 4;
+  const VERSAO = 5;
   const CRM = (window.CRM = {});
 
   /* ---------- Estado ---------- */
@@ -263,7 +263,10 @@
     if (n.perfilIA) return n.perfilIA;
     const c = contato(n.contatoId);
     const f = frente(n.frente);
-    const linhas = [[c.generoAluno === 'f' ? 'Aluna' : 'Aluno', alunoSerie(c)], ['Interesse', f.nome]];
+    // No Prep. Colégios Militares, o interesse é a turma do Método Turbo que a série indica.
+    const turbo = n.frente === 'prepcm' ? D.turmaTurbo(c.serie) : null;
+    const interesse = turbo ? (/^rumo/.test(turbo) ? `Método Turbo, ${turbo}` : turbo) : f.nome;
+    const linhas = [[c.generoAluno === 'f' ? 'Aluna' : 'Aluno', alunoSerie(c)], ['Interesse', interesse]];
     if (n.objetivo && n.objetivo !== 'Ensino regular') linhas.push(['Objetivo', n.objetivo]);
     linhas.push(['Chegou por', n.origem]);
     return linhas;
@@ -501,9 +504,8 @@
    * de bolsa, desconto ou vaga, e "vou confirmar" quando a base não sabe.
    */
   const PERGUNTA_POR_ETAPA = {
-    prepcm: ['Posso te enviar o link de inscrição da Prova de Bolsas?', 'Quer receber as orientações para o dia da prova?', 'Posso reservar um horário para conversarmos sobre o resultado?', 'Conseguiram conversar sobre a proposta de bolsa?'],
+    prepcm: ['Posso agendar a Prova de Bolsas para {aluno}?', 'Quer receber as orientações para o dia da prova?', 'Posso reservar um horário para te entregar o resultado?', 'Conseguiram conversar sobre a proposta de bolsa?'],
     colegio: ['Quer agendar uma visita para conhecer a unidade?', 'Posso confirmar a visita?', 'Posso te enviar a proposta?', 'Conseguiram conversar sobre a proposta?'],
-    turbo: ['Posso reservar uma aula experimental para {aluno}?', 'Posso confirmar a aula experimental?', 'Como foi a aula para {aluno}?', 'Conseguiram conversar sobre a proposta?'],
     carreiras: ['Posso agendar o diagnóstico?', 'Posso confirmar o diagnóstico?', 'Quer agendar a aula experimental?', 'Conseguiram conversar sobre a proposta?'],
     pas: ['Posso reservar uma aula experimental do PAS para {aluno}?', 'Posso confirmar a aula experimental?', 'Como foi a aula para {aluno}?', 'Conseguiram conversar sobre a proposta?'],
   };
@@ -529,7 +531,7 @@
     const doA = c.aluno ? 'd' + oA : (c.generoAluno === 'f' ? 'da sua filha' : 'do seu filho');
     const gerente = D.GERENTE[n.unidade];
     const r = (bolhas, extra) => Object.assign({ bolhas, alerta: null, fonte: null }, extra || {});
-    // Agenda: se a frente tem horário para marcar (visita, aula experimental...), a IA oferece vagas reais.
+    // Agenda: se a frente tem horário para marcar (Prova de Bolsas, visita, diagnóstico...), a IA oferece vagas reais.
     const ag = CRM.agenda;
     const tipoAg = ag ? ag.tipoParaAgendar(n) : null;
     const T = tipoAg ? ag.TIPOS[tipoAg] : null;
@@ -586,8 +588,23 @@
     if (citada) {
       return r(['O MAG PAS 1, 2 e 3 aprofunda os conteúdos de cada série do Ensino Médio para a etapa do PAS/UnB. O PAS 3 também prepara para vestibular e ENEM.', `Posso reservar uma aula experimental para ${oA}?`], { fonte: 'MAG PAS' });
     }
+    // Pergunta sobre o Método Turbo: é o método do preparatório, e a turma vem da série.
+    if (n.frente === 'prepcm' && /turbo/.test(t) && !/horario|turno|manha|tarde|noite|que horas/.test(t)) {
+      const turma = D.turmaTurbo(c.serie);
+      const rumo = !!turma && /^rumo/.test(turma);
+      const pela = !turma ? 'A turma é indicada pela série de 2027: 3º, 4º, 5º ou 9º Turbo.'
+        : rumo ? `Do 6º ao 8º ano não há turma Turbo: ${oA} segue ${turma}.`
+          : `Pela série ${doA}, a turma é o ${turma}.`;
+      // A Prova de Bolsas vale para as turmas Turbo; do 6º ao 8º ano, a IA não a oferece.
+      return r([`O Método Turbo é o método do nosso preparatório para os colégios militares. ${pela}`, tipoAg === 'prova' && !rumo ? `Posso agendar a Prova de Bolsas para ${oA}?` : 'Posso te enviar o folder do Método Turbo?'], { fonte: 'Método Turbo' });
+    }
     if (/resultado/.test(t)) {
       return r([`Oi, ${nome}! O resultado sai pela coordenação, e eu te aviso por aqui assim que estiver disponível.`, 'Quer que eu já reserve um horário para conversarmos sobre ele?'], { fonte: 'Prova de Bolsas 2027' });
+    }
+    // Quem quer agendar a Prova de Bolsas recebe horários reais da agenda da unidade.
+    if (tipoAg === 'prova' && /agend|marcar|fazer a prova/.test(t)) {
+      const opcoesProva = ag.vagas(n.unidade, tipoAg, { qtd: 2 });
+      if (opcoesProva.length) return r([T.convite(doA), `Tenho ${ag.listaTexto(opcoesProva)}. Qual fica melhor?`], { fonte: 'Agenda da unidade' });
     }
     if (/edital|inscri/.test(t) && /pode mandar|manda|envia|pode enviar/.test(t)) {
       return r([`Combinado, ${nome}! Te mando o edital e o link de inscrição agora mesmo.`], { fonte: 'Prova de Bolsas 2027' });
@@ -623,7 +640,7 @@
       }
       return r([`Combinado, ${nome}! Vou reservar e te mando a confirmação por aqui.`], { fonte: 'Agenda da unidade' });
     }
-    if (T && /visita|conhecer|agendar|marcar|aula experimental|diagnostico|coordenacao/.test(t)) {
+    if (T && /visita|conhecer|agendar|marcar|aula experimental|diagnostico|coordenacao|prova/.test(t)) {
       const opcoesVaga = ag.vagas(n.unidade, tipoAg, { qtd: 2 });
       if (opcoesVaga.length) return r([T.convite(doA), `Tenho ${ag.listaTexto(opcoesVaga)}. Qual fica melhor?`], { fonte: 'Agenda da unidade' });
     }

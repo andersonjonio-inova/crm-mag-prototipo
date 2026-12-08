@@ -1,6 +1,6 @@
 /*
  * Meu dia e Agenda.
- * Agenda: visitas, aulas experimentais, diagnósticos, conversas com a coordenação e a Prova de Bolsas,
+ * Agenda: Prova de Bolsas, visitas, diagnósticos e aulas experimentais do PAS,
  * com vagas, lembrete na véspera e a IA que oferece e reserva horário na conversa.
  * No DeskcommCRM, a agenda com tipos de agendamento e a IA que marca horário já existem
  * (docs/agenda-configuracao.md). A fila "Meu dia" é desenvolvimento nosso, com dados que o sistema já guarda.
@@ -48,19 +48,25 @@
    * Horários e vagas de exemplo. Cada tipo só aparece na unidade que oferece a frente
    * (a visita é do Colégio, em Águas Claras; o diagnóstico é do Curso Seleção, na Asa Norte).
    * Os horários reais vêm da agenda de cada unidade.
-   * horarios: [dia da semana (0 = domingo), hora].
+   * horarios: [dia da semana (0 = domingo), hora], ou um objeto por unidade.
    */
   const TIPOS = {
+    // Prova de Bolsas do Prep. Colégios Militares (Método Turbo). Pelo site, cada família agenda a sua:
+    // na Asa Norte de segunda a sábado (sábado pela manhã); em Águas Claras de segunda a sexta.
+    prova: {
+      nome: 'Prova de Bolsas', proprio: true, frente: 'prepcm', etapa: 1, vagas: 8,
+      horarios: {
+        an: [[1, 14], [2, 9], [3, 14], [4, 9], [5, 14], [6, 8]],
+        ac: [[1, 9], [2, 14], [3, 9], [4, 14], [5, 9]],
+      },
+      frase: (doA) => `a Prova de Bolsas ${doA}`, convite: (doA) => `Vamos agendar a Prova de Bolsas ${doA}! A inscrição custa R$ 50.`,
+    },
     visita: {
       nome: 'Visita à unidade', frente: 'colegio', etapa: 1, horarios: [[2, 16], [4, 15], [6, 10]], vagas: 4,
       frase: () => 'a visita de vocês à unidade', convite: () => 'Vai ser um prazer receber vocês!',
     },
-    aula: {
-      nome: 'Aula experimental', frente: 'turbo', etapa: 1, horarios: [[3, 14], [6, 9]], vagas: 6,
-      frase: (doA) => `a aula experimental ${doA}`, convite: (doA) => `Vamos marcar a aula experimental ${doA}!`,
-    },
     diagnostico: {
-      nome: 'Diagnóstico', frente: 'carreiras', etapa: 1, horarios: [[1, 14], [2, 14], [3, 14], [4, 14], [5, 14]], vagas: 3,
+      nome: 'Diagnóstico', masculino: true, frente: 'carreiras', etapa: 1, horarios: [[1, 14], [2, 14], [3, 14], [4, 14], [5, 14]], vagas: 3,
       frase: (doA) => `o diagnóstico ${doA}`, convite: () => 'Vamos marcar o diagnóstico!',
     },
     aulapas: {
@@ -68,14 +74,16 @@
       frase: (doA) => `a aula experimental do PAS ${doA}`, convite: (doA) => `Vamos marcar a aula experimental ${doA}!`,
     },
   };
-  const VAGAS_PROVA = 30;
+  // No meio da frase: "tem visita à unidade", mas "tem Prova de Bolsas" (nome próprio).
+  const nomeNaFrase = (k) => (TIPOS[k].proprio ? TIPOS[k].nome : TIPOS[k].nome.charAt(0).toLowerCase() + TIPOS[k].nome.slice(1));
   const tipoDaFrente = (fid) => Object.keys(TIPOS).find((k) => TIPOS[k].frente === fid) || null;
 
-  function horariosEntre(T, ini, fim) {
+  const horariosDe = (T, u) => (Array.isArray(T.horarios) ? T.horarios : T.horarios[u] || []);
+  function horariosEntre(T, ini, fim, u) {
     const lista = [];
     for (let dia = inicioDoDia(ini); dia < fim; dia = somarDias(dia, 1)) {
       const dow = new Date(dia).getDay();
-      for (const [d, h] of T.horarios) {
+      for (const [d, h] of horariosDe(T, u)) {
         if (d !== dow) continue;
         const t = new Date(dia);
         t.setHours(h, 0, 0, 0);
@@ -84,23 +92,13 @@
     }
     return lista.sort((a, b) => a - b);
   }
-  // Próxima edição da Prova de Bolsas: sábado, 8h (a prova dura a manhã).
-  function proximaProva() {
-    const agora = Date.now();
-    for (let k = 0; k < 8; k++) {
-      const d = new Date(somarDias(inicioDoDia(agora), k));
-      if (d.getDay() !== 6) continue;
-      d.setHours(8, 0, 0, 0);
-      if (d.getTime() > agora - 4 * HORA) return d.getTime();
-    }
-    return null;
-  }
   const lembreteEm = (inicio) => somarDias(inicioDoDia(inicio), -1) + 18 * HORA;
 
   /* ---------- Reservas ---------- */
 
   // Na primeira vez, cria as reservas de quem já está numa etapa agendada. Os casos com conversa escrita
-  // à mão seguem o que a conversa combinou (Roberto: quarta às 14h; Eduardo: sábado às 9h; Sandra: amanhã às 14h).
+  // à mão seguem o que a conversa combinou (Prova de Bolsas: Patrícia no sábado às 8h, Roberto na quarta às 14h,
+  // Eduardo na sexta às 9h; diagnóstico da Sandra amanhã às 14h).
   function garantir() {
     const S = CRM.S;
     if (Array.isArray(S.agenda)) return S.agenda;
@@ -117,8 +115,9 @@
       return null;
     };
     const FIXOS = {
+      'd-patricia': () => proximoDia(6, 8),
       'd-roberto': () => proximoDia(3, 14),
-      'd-eduardo': () => proximoDia(6, 9),
+      'd-eduardo': () => proximoDia(5, 9),
       'd-sandra': () => { const d = new Date(somarDias(inicioDoDia(agora), 1)); d.setHours(14, 0, 0, 0); return d.getTime(); },
     };
     const abertos = S.negocios.filter((n) => {
@@ -130,7 +129,7 @@
       const T = TIPOS[k];
       let inicio = FIXOS[n.id] ? FIXOS[n.id]() : null;
       if (!inicio) {
-        const livres = horariosEntre(T, agora + 3 * HORA, somarDias(agora, 10)).filter((ms) => (ocupadas[chave(n.unidade, k, ms)] || 0) < T.vagas);
+        const livres = horariosEntre(T, agora + 3 * HORA, somarDias(agora, 10), n.unidade).filter((ms) => (ocupadas[chave(n.unidade, k, ms)] || 0) < T.vagas);
         if (!livres.length) continue;
         inicio = livres[hash(n.id) % Math.min(livres.length, 4)];
       }
@@ -170,7 +169,7 @@
     const T = TIPOS[k];
     const ocupadas = {};
     garantir().forEach((a) => { if (a.unidade === u && a.tipo === k) ocupadas[a.inicio] = (ocupadas[a.inicio] || 0) + 1; });
-    return horariosEntre(T, Date.now() + 12 * HORA, somarDias(Date.now(), 15))
+    return horariosEntre(T, Date.now() + 12 * HORA, somarDias(Date.now(), 15), u)
       .filter((ms) => {
         const d = new Date(ms);
         if (f.dia != null && d.getDay() !== f.dia) return false;
@@ -210,7 +209,7 @@
     CRM.S.agenda.push({ id: 'ag-' + n.id + '-' + Date.now().toString(36), negocioId: n.id, unidade: n.unidade, tipo: pedido.tipo, inicio: pedido.inicio, criadoEm: Date.now(), porIA: true });
     ajustarProximo(n, pedido.inicio);
     CRM.mensagensDe(n).push({ em: Date.now() + 10, de: 'sistema', texto: `${T.nome}: ${quandoTexto(pedido.inicio)}. Lembrete automático na véspera, às 18h.` });
-    CRM.evento(n, `${T.nome} reservada pela sugestão da IA para ${quandoTexto(pedido.inicio)}.`, { origem: 'ia' });
+    CRM.evento(n, `${T.nome} ${T.masculino ? 'reservado' : 'reservada'} pela sugestão da IA para ${quandoTexto(pedido.inicio)}.`, { origem: 'ia' });
     CRM.salvar();
     return f.etapas[T.etapa].nome;
   }
@@ -225,7 +224,7 @@
       const T = TIPOS[k];
       for (const h of n.historico) {
         if (h.etapa !== T.etapa + 1 || h.em < ini || h.em >= fim || h.em > agora) continue;
-        const doDia = horariosEntre(T, inicioDoDia(h.em), somarDias(inicioDoDia(h.em), 1));
+        const doDia = horariosEntre(T, inicioDoDia(h.em), somarDias(inicioDoDia(h.em), 1), u);
         const antes = doDia.filter((ms) => ms <= h.em);
         const inicio = antes.length ? antes[antes.length - 1] : doDia[0];
         if (inicio == null) continue;
@@ -235,7 +234,7 @@
     return out;
   }
 
-  CRM.agenda = { TIPOS, garantir, vagas, lerPedido, tipoParaAgendar, reservar, reservaFutura, quandoTexto, listaTexto, reservas, proximaProva, inicioDoDia, somarDias, hora, ddmm, lembreteEm };
+  CRM.agenda = { TIPOS, nomeNaFrase, garantir, vagas, lerPedido, tipoParaAgendar, reservar, reservaFutura, quandoTexto, listaTexto, reservas, inicioDoDia, somarDias, hora, ddmm, lembreteEm };
 
   /* =================== Tela Agenda =================== */
 
@@ -255,8 +254,6 @@
     const fim = somarDias(ini, 6);
     const todas = [...reservas(u), ...realizadas(u, ini, fim)].filter((a) => a.inicio >= ini && a.inicio < fim);
     const minhas = (a) => !ui.agendaSoMeus || a.n.dono === p.nome;
-    const prova = proximaProva();
-    const inscritos = CRM.negociosDaUnidade(p, u).filter((n) => n.frente === 'prepcm' && n.status === 'aberto' && n.etapa === 1).length;
 
     const dias = [];
     for (let k = 0; k < 6; k++) {
@@ -265,7 +262,7 @@
       // Horários do dia (com as vagas) e as reservas de cada um.
       const mapa = new Map();
       for (const [kt, T] of Object.entries(TIPOS).filter(([, x]) => D.ofereceFrente(u, x.frente))) {
-        horariosEntre(T, dia, fimDia).forEach((ms) => mapa.set(`${kt}|${ms}`, { tipo: kt, inicio: ms, itens: [] }));
+        horariosEntre(T, dia, fimDia, u).forEach((ms) => mapa.set(`${kt}|${ms}`, { tipo: kt, inicio: ms, itens: [] }));
       }
       todas.filter((a) => a.inicio >= dia && a.inicio < fimDia).forEach((a) => {
         const ch = `${a.tipo}|${a.inicio}`;
@@ -274,9 +271,19 @@
       });
       let horarios = [...mapa.values()].sort((a, b) => a.inicio - b.inicio || a.tipo.localeCompare(b.tipo));
       if (ui.agendaSoMeus) horarios = horarios.filter((h) => h.itens.some(minhas));
-      const ehProva = prova && prova >= dia && prova < fimDia;
-      dias.push({ dia, horarios, ehProva, hoje: dia === inicioDoDia(agora), passado: fimDia <= agora });
+      dias.push({ dia, horarios, hoje: dia === inicioDoDia(agora), passado: fimDia <= agora });
     }
+    // Prova de Bolsas da semana: provas marcadas e vagas livres nos horários que ainda vêm.
+    const TP = TIPOS.prova;
+    const ofereceProva = D.ofereceFrente(u, TP.frente);
+    const provasSemana = todas.filter((a) => a.tipo === 'prova').length;
+    const futuros = horariosEntre(TP, Math.max(ini, agora), fim, u);
+    const ocupadasProva = {};
+    todas.filter((a) => a.tipo === 'prova' && !a.realizada).forEach((a) => { ocupadasProva[a.inicio] = (ocupadasProva[a.inicio] || 0) + 1; });
+    const capacidade = futuros.length * TP.vagas;
+    const livresProva = futuros.reduce((s, ms) => s + Math.max(0, TP.vagas - (ocupadasProva[ms] || 0)), 0);
+    const preenchidas = capacidade ? Math.round(((capacidade - livresProva) / capacidade) * 100) : 0;
+    const diasProva = u === 'an' ? 'de segunda a sábado, com sábado pela manhã' : 'de segunda a sexta';
 
     const htmlHorario = (h) => {
       const T = TIPOS[h.tipo];
@@ -300,15 +307,15 @@
     };
 
     const html = `
-      <section class="agenda-prova" aria-labelledby="prova-t">
+      ${ofereceProva ? `<section class="agenda-prova" aria-labelledby="prova-t">
         <div>
-          <p class="agenda-prova-rotulo">Prova de Bolsas 2027</p>
-          <h2 id="prova-t">${prova ? `${esc(DIAS[new Date(prova).getDay()][0].toUpperCase() + DIAS[new Date(prova).getDay()].slice(1))} (${esc(ddmm(prova))}) às 8h` : 'Sem edição marcada'}, no ${esc(unidade(u).nome)}</h2>
-          <p>${fmt(inscritos)} inscritos para ${VAGAS_PROVA} vagas. Na véspera, às 18h, todos recebem as orientações do dia da prova.</p>
+          <p class="agenda-prova-rotulo">Prova de Bolsas 2027 · Prep. Colégios Militares (Método Turbo)</p>
+          <h2 id="prova-t">${provasSemana === 1 ? '1 prova' : `${fmt(provasSemana)} provas`} ${ui.agendaSemana ? 'na próxima semana' : 'nesta semana'}, no ${esc(unidade(u).nome)}</h2>
+          <p>Cada família agenda a sua, ${diasProva}. Na véspera, às 18h, recebe as orientações do dia. O resultado sai em até 2 dias úteis e é entregue presencialmente.</p>
         </div>
-        <div class="agenda-prova-medidor"><span class="medidor-largo" role="img" aria-label="${inscritos} de ${VAGAS_PROVA} vagas preenchidas"><span style="width:${Math.min(100, (inscritos / VAGAS_PROVA) * 100)}%"></span></span>
-          <span class="meta">${Math.round((inscritos / VAGAS_PROVA) * 100)}% das vagas</span></div>
-      </section>
+        ${capacidade ? `<div class="agenda-prova-medidor"><span class="medidor-largo" role="img" aria-label="${preenchidas}% das vagas preenchidas nos horários que ainda vêm"><span style="width:${Math.min(100, preenchidas)}%"></span></span>
+          <span class="meta">${fmt(livresProva)} ${livresProva === 1 ? 'vaga livre' : 'vagas livres'} até sábado</span></div>` : ''}
+      </section>` : ''}
       <div class="agenda-barra">
         <div class="filtro-conversas" role="group" aria-label="Semana">
           ${[[0, 'Esta semana'], [1, 'Próxima semana']].map(([v, r]) => `<button type="button" class="filtro-pilula" data-acao="agenda-semana" data-semana="${v}" aria-pressed="${(ui.agendaSemana || 0) === v}">${r}</button>`).join('')}
@@ -320,7 +327,6 @@
       <div class="agenda-semana">${dias.map((d, i) => `<section class="agenda-dia ${d.hoje ? 'agenda-hoje' : ''} ${d.passado ? 'agenda-dia-passado' : ''}" aria-labelledby="ag-dia-${i}">
         <header class="agenda-dia-cab"><h2 id="ag-dia-${i}">${esc(DIAS[new Date(d.dia).getDay()][0].toUpperCase() + DIAS[new Date(d.dia).getDay()].slice(1))}</h2>
           <p>${esc(ddmm(d.dia))}${d.hoje ? ' <span class="selo selo-resposta">Hoje</span>' : ''}</p></header>
-        ${d.ehProva ? `<p class="agenda-prova-dia">${ic('agenda', 14)} 8h: Prova de Bolsas, ${fmt(inscritos)} inscritos</p>` : ''}
         ${d.horarios.length ? `<ol class="agenda-horarios">${d.horarios.map(htmlHorario).join('')}</ol>` : `<p class="coluna-vazia">${ui.agendaSoMeus ? 'Nada seu neste dia.' : 'Sem horários neste dia.'}</p>`}
       </section>`).join('')}</div>`;
     return { html };
@@ -343,7 +349,7 @@
     const ultimaAberta = f.etapas.length - 2;
     if (n.etapa > 0 && n.etapa >= ultimaAberta - 1) favor.push(`já está em “${f.etapas[n.etapa].nome}”`);
     const r = reservaFutura(n.id);
-    if (r) favor.push(`tem ${TIPOS[r.tipo].nome.replace(/^\p{Lu}/u, (c) => c.toLowerCase())} ${quandoTexto(r.inicio)}`);
+    if (r) favor.push(`tem ${nomeNaFrase(r.tipo)} ${quandoTexto(r.inicio)}`);
     if (daFamilia && Date.now() - daFamilia.em < 48 * HORA) favor.push(`a família escreveu ${CRM.rel(daFamilia.em)}`);
     if (n.origem === 'Indicação') favor.push('veio por indicação');
     if (n.origem === 'Formulário Prova de Bolsas' && n.etapa <= 1) favor.push('se inscreveu pelo formulário');

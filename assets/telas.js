@@ -133,7 +133,7 @@
 
   const TITULOS = {
     meudia: () => ['Meu dia', perfil().papel === 'manager' ? `Equipe do ${unidade(unidadeAtiva()).nome}` : `${perfil().nome}, ${unidade(unidadeAtiva()).nome}`],
-    agenda: () => ['Agenda', `Visitas, aulas e Prova de Bolsas do ${unidade(unidadeAtiva()).nome}`],
+    agenda: () => ['Agenda', `Prova de Bolsas e outros agendamentos do ${unidade(unidadeAtiva()).nome}`],
     ia: () => [perfil().papel === 'admin' ? 'IA' : 'IA da unidade', unidade(unidadeAtiva()).nome],
     funil: () => ['Funil', `${frente(CRM.S.ui.frente).nome}, ${unidade(unidadeAtiva()).nome}`],
     conversas: () => ['Conversas', `WhatsApp do ${unidade(unidadeAtiva()).nome}`],
@@ -195,8 +195,9 @@
     const c = contato(n.contatoId);
     const f = frente(n.frente);
     const esfr = CRM.esfriando(n);
-    const turmaPas = n.frente === 'pas' && CRM.trilha ? CRM.trilha.turmaPAS(c.serie) : null;
-    const aluno = `${CRM.alunoSerie(c)}${turmaPas ? ', ' + turmaPas : ''}${n.objetivo && n.objetivo !== 'Ensino regular' && !f.objetivos.every((o) => o.includes('Turbo') || o.includes('Programa')) ? ', objetivo ' + n.objetivo : ''}`;
+    // A turma vem da série: PAS 1, 2 ou 3 no MAG PAS; 3º, 4º, 5º ou 9º Turbo no Prep. Colégios Militares.
+    const turma = n.frente === 'pas' && CRM.trilha ? CRM.trilha.turmaPAS(c.serie) : n.frente === 'prepcm' ? D.turmaTurbo(c.serie) : null;
+    const aluno = `${CRM.alunoSerie(c)}${turma ? ', ' + turma : ''}${n.objetivo && n.objetivo !== 'Ensino regular' ? ', objetivo ' + n.objetivo : ''}`;
     if (n.status === 'ganho') {
       return `<article class="cartao cartao-ganho" data-id="${n.id}" data-acao="abrir-negocio">
         <div class="cartao-topo"><button type="button" class="cartao-nome" data-acao="abrir-negocio" data-id="${n.id}">${esc(c.responsavel)}</button></div>
@@ -584,7 +585,7 @@
       const c = contato(n.contatoId);
       const destinos = D.UNIDADES.filter((u) => u.id !== n.unidade);
       // O protótipo tem duas unidades: o destino é a outra. A família pode mudar de frente na mesma passagem
-      // (quem está no Turbo da Asa Norte e quer o Colégio vai para Águas Claras já no Colégio).
+      // (quem está no Prep. Colégios Militares da Asa Norte e quer o Colégio vai para Águas Claras já no Colégio).
       const destino = destinos[0];
       const mesmaFrente = D.ofereceFrente(destino.id, n.frente);
       const frentesDestino = D.frentesDaUnidade(destino.id);
@@ -713,7 +714,7 @@
       : sug ? `<div class="assistencia" aria-labelledby="sug-t">
           <p class="assistencia-titulo" id="sug-t">${icone('ia', 16)} Sugestão da IA <span>revise antes de enviar${sug.fonte ? `. Base usada: ${esc(sug.fonte)}` : ''}</span></p>
           ${alerta}
-          ${sug.reserva ? `<div class="reserva-ia" role="note">${icone('agenda', 18)}<p><strong>Vaga na agenda da unidade:</strong> ${esc(CRM.agenda.quandoTexto(sug.reserva.inicio))}, ${esc(CRM.agenda.TIPOS[sug.reserva.tipo].nome.replace(/^\p{Lu}/u, (c) => c.toLowerCase()))} (${sug.reserva.livres === 1 ? 'última vaga' : sug.reserva.livres + ' vagas livres'}). Ao enviar, a reserva entra na Agenda, o card avança e o lembrete da véspera fica programado.</p></div>` : ''}
+          ${sug.reserva ? `<div class="reserva-ia" role="note">${icone('agenda', 18)}<p><strong>Vaga na agenda da unidade:</strong> ${esc(CRM.agenda.quandoTexto(sug.reserva.inicio))}, ${esc(CRM.agenda.nomeNaFrase(sug.reserva.tipo))} (${sug.reserva.livres === 1 ? 'última vaga' : sug.reserva.livres + ' vagas livres'}). Ao enviar, a reserva entra na Agenda, o card avança e o lembrete da véspera fica programado.</p></div>` : ''}
           <ol class="rascunho">${sug.bolhas.map((b, i) => `<li><label class="visualmente-oculto" for="bolha-${i}">Mensagem ${i + 1} de ${sug.bolhas.length}</label><textarea id="bolha-${i}" rows="2" data-input="bolha" data-i="${i}">${esc(b)}</textarea></li>`).join('')}</ol>
           <div class="acoes-linha">
             <button type="button" class="btn-primario" data-acao="enviar-sugestao">${sug.reserva ? 'Enviar e reservar' : 'Enviar ' + (sug.bolhas.length === 1 ? 'mensagem' : sug.bolhas.length + ' mensagens')}</button>

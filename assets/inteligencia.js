@@ -130,8 +130,8 @@
 
   const ORIGEM_RX = [['Anúncio Instagram', /instagram/], ['Anúncio Google', /google/], ['Indicação', /indicac/], ['Site', /\bsite\b/], ['Formulário Prova de Bolsas', /formulario/], ['WhatsApp direto', /whatsapp direto/]];
   const ORIGEM_FRASE = { 'Anúncio Instagram': 'pelo anúncio no Instagram', 'Anúncio Google': 'pelo anúncio no Google', 'Indicação': 'por indicação', 'Site': 'pelo site', 'Formulário Prova de Bolsas': 'pelo formulário da Prova de Bolsas', 'WhatsApp direto': 'direto pelo WhatsApp' };
-  const FRENTE_RX = [['prepcm', /colegios? militar|prep\.? ?cm|\bcmb\b|preparatorio (para )?colegio/], ['carreiras', /carreira|selecao|espcex|epcar|colegio naval|escola naval|efomm|\bafa\b/], ['turbo', /turbo/], ['pas', /\bpas\b|\bunb\b/], ['colegio', /colegio/]];
-  const NA_FRENTE = { prepcm: 'no Prep. Colégios Militares', colegio: 'no Colégio MAG', turbo: 'no Método Turbo', carreiras: 'no Curso Seleção', pas: 'no MAG PAS' };
+  const FRENTE_RX = [['prepcm', /colegios? militar|prep\.? ?cm|\bcmb\b|preparatorio (para )?colegio|turbo/], ['carreiras', /carreira|selecao|espcex|epcar|colegio naval|escola naval|efomm|\bafa\b/], ['pas', /\bpas\b|\bunb\b/], ['colegio', /colegio/]];
+  const NA_FRENTE = { prepcm: 'no Prep. Colégios Militares', colegio: 'no Colégio MAG', carreiras: 'no Curso Seleção', pas: 'no MAG PAS' };
   const NA_UNIDADE = { an: 'na Asa Norte', ac: 'em Águas Claras' };
 
   const METRICAS = [
@@ -355,7 +355,7 @@
       return ['Quantas matrículas o Colégio fez em Águas Claras este mês, comparado ao mês passado?', 'Qual origem converte melhor nos últimos 90 dias?', 'Quantos negócios estão esfriando por unidade?', 'Vamos bater a meta do mês?', 'Qual é o faturamento do mês?'];
     }
     const outra = D.UNIDADES.find((x) => x.id !== unidadeAtiva());
-    return ['Quantos leads do Turbo chegaram esta semana?', 'Quem da equipe mais matriculou este mês?', 'Qual o principal motivo de perda nos últimos 30 dias?', `Quantas matrículas ${outra.curto} fez este mês?`];
+    return ['Quantos leads dos Colégios Militares chegaram esta semana?', 'Quem da equipe mais matriculou este mês?', 'Qual o principal motivo de perda nos últimos 30 dias?', `Quantas matrículas ${outra.curto} fez este mês?`];
   }
   function htmlResposta() {
     if (pergunta.pensando) return `<p class="resposta-pensando" aria-busy="true">${ic('ia', 16)} Calculando com os dados ${perfil().papel === 'admin' ? 'do grupo' : 'da unidade'}…</p>`;
@@ -381,7 +381,7 @@
           <p>Em português, sobre os números ${p.papel === 'admin' ? 'do grupo' : 'do ' + esc(unidade(unidadeAtiva()).nome)}. A resposta diz como foi calculada e nunca mostra dados de famílias.</p></div></header>
         <form class="pergunte-form" data-form="perguntar" autocomplete="off">
           <label class="visualmente-oculto" for="pergunta">Sua pergunta</label>
-          <input id="pergunta" name="pergunta" type="text" value="${esc(pergunta.texto)}" data-input="pergunta" placeholder="Ex.: Quantos leads do Turbo chegaram esta semana?">
+          <input id="pergunta" name="pergunta" type="text" value="${esc(pergunta.texto)}" data-input="pergunta" placeholder="Ex.: Quantos leads dos Colégios Militares chegaram esta semana?">
           <button type="submit" class="btn-primario">Perguntar</button>
         </form>
         <div class="pergunte-sugestoes" role="group" aria-label="Perguntas de exemplo">${sugestoes().map((s) => `<button type="button" class="filtro-pilula" data-acao="perguntar-exemplo" data-texto="${esc(s)}">${esc(s)}</button>`).join('')}</div>
@@ -417,7 +417,7 @@
   /* =================== Boletim das 21h =================== */
 
   // O boletim cobre o intervalo entre um envio e o seguinte: das 21h de ontem até agora (ou até as 21h de hoje).
-  const NOME_TIPO_PLURAL = { visita: 'visitas à unidade', aula: 'aulas experimentais', diagnostico: 'diagnósticos', aulapas: 'aulas experimentais do PAS' };
+  const NOME_TIPO_PLURAL = { prova: 'Provas de Bolsas', visita: 'visitas à unidade', diagnostico: 'diagnósticos', aulapas: 'aulas experimentais do PAS' };
   function dadosBoletim() {
     const p = perfil();
     const us = p.papel === 'admin' ? p.unidades : [unidadeAtiva()];
@@ -472,7 +472,7 @@
     const tipos = Object.entries(b.amanha);
     if (tipos.length) {
       linhas.push('');
-      linhas.push(`*Amanhã na agenda:* ${tipos.map(([k, q]) => `${fmt(q)} ${q === 1 ? CRM.agenda.TIPOS[k].nome.replace(/^\p{Lu}/u, (c) => c.toLowerCase()) : NOME_TIPO_PLURAL[k]}`).join(', ')}.`);
+      linhas.push(`*Amanhã na agenda:* ${tipos.map(([k, q]) => `${fmt(q)} ${q === 1 ? CRM.agenda.nomeNaFrase(k) : NOME_TIPO_PLURAL[k]}`).join(', ')}.`);
     }
     linhas.push('');
     linhas.push(`_Para ${p.papel === 'admin' ? 'a diretoria do grupo' : 'a gerência do ' + unidade(b.us[0]).nome}. Só números, sem dados de famílias._`);
@@ -544,8 +544,8 @@
   const LACUNAS = [
     { chave: 'transporte', tema: 'Transporte escolar', vezes: { an: 9, ac: 6 }, rx: /transporte|\bvan\b|vans/, exemplo: 'Vocês têm transporte escolar ou alguma parceria com van?',
       proposta: (nome) => [`${nome}, a unidade não tem transporte próprio, mas trabalha com vans parceiras.`, 'Quer que eu te passe os contatos delas?'] },
-    { chave: 'chegada', tema: 'Chegada antes do horário', vezes: { an: 4, ac: 5 }, rx: /mais cedo|chegar antes|antes do horario/, exemplo: 'Posso levar a Clara um pouco mais cedo no sábado?',
-      proposta: (nome) => [`Pode sim, ${nome}! A recepção abre 30 minutos antes das aulas.`] },
+    { chave: 'chegada', tema: 'Chegada antes do horário', vezes: { an: 4, ac: 5 }, rx: /mais cedo|chegar antes|antes do horario/, exemplo: 'Posso levar a Clara um pouco mais cedo na sexta?',
+      proposta: (nome) => [`Pode sim, ${nome}! A recepção abre 30 minutos antes do horário marcado.`] },
     { chave: 'material', tema: 'Material e uniforme', vezes: { an: 6, ac: 3 }, rx: /material|apostila|uniforme/, exemplo: 'O material está incluso na mensalidade?',
       proposta: (nome) => [`${nome}, a lista de material e as informações do uniforme saem na matrícula.`, 'Quer que eu te envie a lista do ano passado como referência?'] },
     { chave: 'estacionamento', tema: 'Estacionamento', vezes: { an: 3, ac: 2 }, rx: /estacionamento|estacionar/, exemplo: 'Tem estacionamento na unidade?',
@@ -557,7 +557,7 @@
     return l ? { tema: l.tema, bolhas: l.proposta } : null;
   };
 
-  const teste = { frente: 'turbo', texto: '', resultado: null };
+  const teste = { frente: 'prepcm', texto: '', resultado: null };
   const EXEMPLOS_TESTE = ['A bolsa de 50% é garantida?', 'Tem desconto para irmãos?', 'Vocês têm transporte escolar?', 'Quero conhecer a escola', 'Pode ser no sábado de manhã?', 'Quero falar com o responsável'];
 
   function testar() {

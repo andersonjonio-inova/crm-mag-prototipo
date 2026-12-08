@@ -1,7 +1,7 @@
 /*
  * Trilha do MAG: o MAG PAS como frente própria e as turmas complementares
  * (Turma Fênix, Turma de Aceleração e Reforço) como uma caixa no card de quem
- * já é lead do Colégio MAG, dos Colégios Militares ou do Método Turbo.
+ * já é lead do Colégio MAG ou do Prep. Colégios Militares (que usa o Método Turbo).
  * Turmas, públicos e horários seguem o site MAG 2027 (seção Trilha e páginas de
  * cada turma, consultadas em 08/12/2026). Valores são de exemplo.
  * As telas chamam CRM.trilha; as ações entram em CRM.extras.
@@ -90,15 +90,16 @@
   // Nome curto para frases: "o Reforço em Matemática", "a Turma Fênix".
   const nomeFrase = (t) => `${t.artigo} ${t.id === 'reforco' ? t.curto : t.nome}`;
   const DISCIPLINAS = ['Português', 'Matemática', 'Inglês', 'Biologia', 'Química', 'Física'];
-  const FRENTES_CAIXA = ['colegio', 'prepcm', 'turbo'];
+  const FRENTES_CAIXA = ['colegio', 'prepcm'];
   const temCaixa = (fid) => FRENTES_CAIXA.includes(fid);
   const STATUS = [['interesse', 'Interesse'], ['proposta', 'Proposta enviada'], ['matriculado', 'Matriculado'], ['desistiu', 'Não quis']];
   const rotuloStatus = (s) => (STATUS.find(([k]) => k === s) || [s, s])[1];
   const emAberto = (x) => x.status === 'interesse' || x.status === 'proposta';
 
   const etapaDo = (n) => etapaEscolar(contato(n.contatoId).serie);
-  // No Turbo, quem já escolheu o 5º Turbo vê a Fênix como outra opção, não como soma.
-  const ehAlternativa = (n, t) => t.id === 'fenix' && n.frente === 'turbo' && /5º Turbo/.test(n.objetivo || '');
+  // No Prep. Colégios Militares, a Fênix é a outra opção ao 5º Turbo, não uma soma: a IA não a sugere,
+  // e o botão avisa. A família que escolher a Fênix fica com ela na caixa.
+  const ehAlternativa = (n, t) => t.id === 'fenix' && n.frente === 'prepcm';
   const cabemNa = (n) => TURMAS.filter((t) => t.cabe(etapaDo(n)));
 
   function disciplinasExemplo(n, e) {
@@ -115,7 +116,7 @@
     const out = [];
     for (const t of TURMAS) {
       // Os exemplos só trazem turmas que a unidade do card oferece (Fênix e Aceleração ficam na Asa Norte).
-      if (!t.cabe(e) || ehAlternativa(n, t) || !t.unidades.includes(n.unidade)) continue;
+      if (!t.cabe(e) || !t.unidades.includes(n.unidade)) continue;
       const limite = { fenix: 0.16, aceleracao: 0.24, reforco: 0.09 }[t.id];
       if (hash(t.id + n.id + ':turma') >= limite) continue;
       const q = hash('st' + n.id + t.id);
@@ -154,7 +155,7 @@
       if (ja.has(t.id) || ehAlternativa(n, t)) continue;
       // A IA só sugere o que existe na unidade do card. Fora dela, a equipe ainda pode adicionar à mão.
       if (!t.unidades.includes(n.unidade)) continue;
-      // A Fênix só é sugerida como soma ao Colégio: nos preparatórios ela é outra opção, e quem decide é a equipe.
+      // A Fênix só é sugerida como soma ao Colégio: no preparatório ela é outra opção ao 5º Turbo, e quem decide é a equipe.
       if (t.id === 'fenix' && n.frente !== 'colegio') continue;
       for (const m of daFamilia) {
         const tx = norm(m.texto);

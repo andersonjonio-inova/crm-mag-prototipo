@@ -14,7 +14,7 @@ Todos os dados são fictícios. Nenhuma mensagem é enviada, e a IA é simulada 
   - diretoria do grupo
 - **Roteiro** mostra, um a um, os requisitos levantados com a MAG. Depois, seis passos mostram a primeira onda de novidades:
   - **Meu dia**: a fila do atendente, com o motivo de cada família estar nela.
-  - **Agenda**: a IA marca a visita ou a aula experimental na conversa.
+  - **Agenda**: a IA marca horário na conversa, como a Prova de Bolsas do preparatório.
   - **Metas e previsão** do mês.
   - **Pergunte ao CRMAG**: perguntas em português, com resposta, gráfico e como foi calculada.
   - **IA da unidade**: qualidade das sugestões, base de conhecimento e sala de testes.
@@ -31,11 +31,12 @@ Todos os dados são fictícios. Nenhuma mensagem é enviada, e a IA é simulada 
   - **Respostas rápidas com arquivo**: edital, vídeo da unidade e folder.
 - Os últimos cinco passos mostram a trilha do MAG:
   - **MAG PAS** em frente própria, com funil, turma (PAS 1, 2 ou 3), curso pretendido na UnB e aula experimental na agenda.
-  - **Turmas complementares**: Turma Fênix, Turma de Aceleração e Reforço numa caixa dentro do card do Colégio MAG, dos Colégios Militares e do Método Turbo. A caixa mostra só as turmas que cabem na série, e a IA sugere uma turma quando a conversa dá motivo.
+  - **Turmas complementares**: Turma Fênix, Turma de Aceleração e Reforço numa caixa dentro do card do Colégio MAG e do Prep. Colégios Militares. A caixa mostra só as turmas que cabem na série, e a IA sugere uma turma quando a conversa dá motivo.
   - **Selo, filtro e visão** no funil para quem tem turma em aberto.
   - **A bolsa fica no edital**: a IA explica que a Prova de Bolsas vale só para o 3º, 4º, 5º e 9º Turbo.
   - **Turmas no painel**: indicações, matrículas e quanto veio de sugestão da IA.
-- **Cada unidade vê só as frentes que oferece**: o Colégio MAG fica em Águas Claras, o Curso Seleção (carreiras militares) na Asa Norte, e as outras frentes nas duas. Na transferência entre unidades, a família pode mudar de frente na mesma passagem.
+- **Cada unidade vê só as frentes que oferece**: o Colégio MAG fica em Águas Claras, o Curso Seleção (carreiras militares) na Asa Norte, e as outras frentes nas duas.
+- **O Método Turbo é o método do Prep. Colégios Militares**, não uma frente à parte. O card mostra a turma pela série (3º, 4º, 5º ou 9º Turbo), e a família entra pela Prova de Bolsas, agendada na Agenda da unidade. Na transferência entre unidades, a família pode mudar de frente na mesma passagem.
 - O que você muda fica salvo só no seu navegador. Para voltar ao início, use "Restaurar dados da demonstração", dentro do Roteiro.
 
 ## Documentação

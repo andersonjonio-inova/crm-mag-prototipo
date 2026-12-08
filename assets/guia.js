@@ -158,7 +158,7 @@
       pratica: 'arraste um card para a etapa seguinte e depois clique em “Desfazer” no aviso que aparece embaixo.',
       passos: [
         { alvo: '.abas-frentes', titulo: 'Uma aba por frente',
-          texto: 'Cada frente da MAG tem o próprio funil, com etapas, nomes e motivos de perda próprios. O MAG PAS também tem o seu. Cada unidade vê só as frentes que oferece: o Colégio MAG fica em Águas Claras e o Curso Seleção na Asa Norte. O número na aba é quantos negócios estão em aberto.' },
+          texto: 'Cada frente da MAG tem o próprio funil, com etapas, nomes e motivos de perda próprios. O MAG PAS também tem o seu. Cada unidade vê só as frentes que oferece: o Colégio MAG fica em Águas Claras e o Curso Seleção na Asa Norte. O Prep. Colégios Militares usa o Método Turbo, e o card mostra a turma pela série. O número na aba é quantos negócios estão em aberto.' },
         { alvo: () => [$('.percurso'), ...$$('.coluna-cab')], titulo: 'Etapas da jornada',
           texto: 'Cada coluna é uma etapa, e a linha no alto sobe até a matrícula, marcada em amarelo. Arraste um card para mudar de etapa. Durante o arraste aparece embaixo a área “Perdido”, que pede o motivo da perda.' },
         { alvo: '.coluna:not(.coluna-ganho) .cartao', titulo: 'O card',
@@ -168,7 +168,7 @@
         { alvo: '.cartao-frio', opcional: true, se: haEsfriando, titulo: 'Esfriando',
           texto: 'Cada etapa tem um prazo. Se a família fica parada além dele, sem conversa, o card ganha o selo “Esfriando”: é a hora de retomar o contato.' },
         { alvo: '.funil-visoes', titulo: 'Visões e campos do card',
-          texto: 'Escolha uma visão da equipe, como “Perto de fechar”, ou combine os filtros rápidos e salve a sua. Em “Campos do card”, cada pessoa decide o que o card mostra, com modo compacto. No Colégio, nos Colégios Militares e no Turbo, o filtro “Turma complementar” junta quem tem Fênix, Aceleração ou Reforço em aberto. No alto de cada coluna, a soma das mensalidades de referência.' },
+          texto: 'Escolha uma visão da equipe, como “Perto de fechar”, ou combine os filtros rápidos e salve a sua. Em “Campos do card”, cada pessoa decide o que o card mostra, com modo compacto. No Colégio MAG e no Prep. Colégios Militares, o filtro “Turma complementar” junta quem tem Fênix, Aceleração ou Reforço em aberto. No alto de cada coluna, a soma das mensalidades de referência.' },
         { alvo: '.funil-ferramentas', titulo: 'Buscar e cadastrar',
           texto: (p) => (podeEditar(p)
             ? 'Busque pela família ou pelo aluno, mostre só os seus cards ou cadastre um contato novo. O cadastro pede só nome, WhatsApp, frente e série.'
@@ -191,7 +191,7 @@
         { alvo: '#gaveta section[aria-labelledby="g-docs"]', lado: 'esquerda', opcional: true, titulo: 'Documentos da matrícula',
           texto: 'Na etapa final, a lista do que a secretaria já recebeu. O card no funil mostra quantos faltam.' },
         { alvo: '#gaveta section[aria-labelledby="g-turmas"]', lado: 'esquerda', opcional: true, titulo: 'Turmas complementares',
-          texto: 'No Colégio, nos Colégios Militares e no Turbo, a Turma Fênix, a Turma de Aceleração e o Reforço se somam ao card. Só aparecem as que cabem na série, com o que a trilha do MAG indica agora e no ano seguinte. Quando a família dá o sinal na conversa, a IA sugere a turma e mostra de onde tirou.' },
+          texto: 'No Colégio MAG e no Prep. Colégios Militares, a Turma Fênix, a Turma de Aceleração e o Reforço entram no card. Só aparecem as que cabem na série, com o que a trilha do MAG indica agora e no ano seguinte. Quando a família dá o sinal na conversa, a IA sugere a turma e mostra de onde tirou.' },
         { alvo: '#gaveta section[aria-labelledby="g-ia"]', lado: 'esquerda', titulo: 'Perfil preenchido pela IA',
           texto: 'A IA lê a conversa e anota série, escola, objetivo e outras informações. O ✦ marca o que ela preencheu e diz de onde veio, como “lido na mensagem de 12/11, 14h”. Corrija um campo e ele fica com o seu nome: a IA não o troca mais.' },
         { alvo: '#gaveta [data-acao="resumir"]', lado: 'esquerda', titulo: 'Resumir com a IA',
@@ -222,20 +222,20 @@
         { alvo: '.compositor-modos', opcional: true, titulo: 'Nota interna',
           texto: 'Em “Nota interna”, você escreve para a equipe, e a família não vê. Chame alguém com @: a pessoa vê a menção no Meu dia.' },
         { alvo: '.rapidas', opcional: true, titulo: 'Respostas rápidas',
-          texto: 'Textos prontos e arquivos aprovados pela coordenação: o edital em PDF, o vídeo da unidade e o folder do Turbo.' },
+          texto: 'Textos prontos e arquivos aprovados pela coordenação: o edital em PDF, o vídeo da unidade e o folder do Método Turbo.' },
       ],
     },
     {
-      id: 'agenda', nome: 'Agenda', resumo: 'Visitas, aulas experimentais e a Prova de Bolsas.', tela: 'agenda',
+      id: 'agenda', nome: 'Agenda', resumo: 'Prova de Bolsas, visitas e diagnósticos.', tela: 'agenda',
       preparar: () => naTela('agenda'),
       pratica: () => (unidadeAtiva() === 'an'
         ? 'abra a conversa da Camila, clique em “Simular resposta da família” e depois em “Sugerir resposta”. A IA oferece a vaga de sábado e reserva ao enviar.'
         : 'numa conversa, quando a família pedir um dia, peça uma sugestão à IA: ela oferece uma vaga desta agenda e reserva ao enviar.'),
       passos: [
         { alvo: '.agenda-prova', titulo: 'Prova de Bolsas',
-          texto: 'Data, inscritos e vagas da próxima Prova de Bolsas. Na véspera, às 18h, todos os inscritos recebem as orientações do dia.' },
+          texto: 'Cada família agenda a sua Prova de Bolsas. Aqui ficam as provas da semana e as vagas livres. Na véspera, às 18h, a família recebe as orientações do dia.' },
         { alvo: '.agenda-semana', titulo: 'A semana da unidade',
-          texto: 'Cada dia mostra os horários de visita, aula experimental, diagnóstico e conversa com a coordenação, com as vagas livres. O nome do tipo está escrito em cada horário; a cor da borda ajuda a achar mais rápido.' },
+          texto: 'Cada dia mostra os horários da unidade, com as vagas livres: Prova de Bolsas, visita ao Colégio, diagnóstico do Curso Seleção e aula experimental do PAS. O nome do tipo está escrito em cada horário; a cor da borda ajuda a achar mais rápido.' },
         { alvo: () => $('.agenda-reserva'), opcional: true, titulo: 'Reservas e lembretes',
           texto: 'O nome leva ao card da família. O sino mostra quando sai o lembrete automático da véspera, e “Reservada pela IA” marca o que a IA agendou na conversa.' },
         { alvo: '.agenda-barra', titulo: 'Semana e filtro',
@@ -278,7 +278,7 @@
         { alvo: '[data-acao="abrir-boletim"]', titulo: 'Boletim das 21h',
           texto: (p) => `Prévia do resumo que ${ehAdmin(p) ? 'a diretoria' : 'a gerência'} recebe no celular todo dia às 21h: números do dia, meta do mês e o que pede atenção. Cada matrícula também avisa na hora.` },
         { alvo: '.pergunte', titulo: 'Pergunte ao CRMAG',
-          texto: 'Escreva uma pergunta em português, como “Quantos leads do Turbo chegaram esta semana?”. A resposta traz o número, um gráfico e como foi calculada. Nunca mostra nomes ou telefones, e só responde sobre o que você já pode ver.' },
+          texto: 'Escreva uma pergunta em português, como “Quantos leads dos Colégios Militares chegaram esta semana?”. A resposta traz o número, um gráfico e como foi calculada. Nunca mostra nomes ou telefones, e só responde sobre o que você já pode ver.' },
         { alvo: '.metas', titulo: 'Meta do mês',
           texto: (p) => `Matrículas feitas, previsão no ritmo das últimas quatro semanas e a meta, ${ehAdmin(p) ? 'por unidade e por frente' : 'por frente e por pessoa'}. O selo diz se deve bater, se está perto ou abaixo do ritmo.` },
         { alvo: '.alertas-painel', para: ehAdmin, opcional: true, se: () => CRM.S.alertas.some((a) => !a.resolvido), titulo: 'Família repetida entre unidades',
@@ -445,7 +445,7 @@
       'Abra o Boletim das 21h e veja o que pede atenção hoje.',
     ] : [
       'Em Meu dia, resolva a primeira família da lista.',
-      unidadeAtiva() === 'an' ? 'Na conversa da Camila, deixe a IA reservar a aula experimental e confira na Agenda.' : 'Abra uma conversa e peça uma sugestão à IA.',
+      unidadeAtiva() === 'an' ? 'Na conversa da Camila, deixe a IA agendar a Prova de Bolsas e confira na Agenda.' : 'Abra uma conversa e peça uma sugestão à IA.',
       'Arraste um card para a etapa seguinte e use “Desfazer”.',
     ];
     return `${cabecalho('Guia do CRM')}

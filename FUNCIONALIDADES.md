@@ -35,11 +35,18 @@ O grupo tem duas unidades, MAG Asa Norte e MAG Águas Claras. Cada frente tem o 
 
 | Frente | Asa Norte | Águas Claras | O lead se chama |
 |---|---|---|---|
-| Prep. Colégios Militares | Sim | Sim | Candidato |
+| Prep. Colégios Militares (Método Turbo) | Sim | Sim | Candidato |
 | Colégio MAG | Não | Sim | Família |
-| Método Turbo | Sim | Sim | Família |
 | Carreiras Militares (Curso Seleção) | Sim | Não | Candidato |
 | MAG PAS | Sim | Sim | Estudante |
+
+O Método Turbo não é uma frente à parte: é o método do Prep. Colégios Militares. A turma vem da série:
+
+| Série | Turma no preparatório |
+|---|---|
+| 3º, 4º e 5º ano | 3º, 4º e 5º Turbo, rumo ao 6º ano do CMB, do CMT e do CMDP II. No 5º ano, a Turma Fênix é a outra opção. |
+| 6º ao 8º ano | Não há turma Turbo: o card mostra "rumo ao 9º Turbo", e a caixa de turmas indica a Turma de Aceleração. |
+| 9º ano | 9º Turbo, rumo à 1ª série do Ensino Médio dos colégios militares. |
 
 A Turma Fênix, a Turma de Aceleração e o Reforço não são frentes: ficam numa caixa dentro do card (veja a [seção 12](#12-trilha-do-mag-mag-pas-e-turmas-complementares)). Fênix e Aceleração só existem na Asa Norte; o Reforço, nas duas unidades.
 
@@ -89,12 +96,12 @@ Tela inicial do atendente e da gerente. Mostra uma fila curta, já em ordem, com
 | Aprovações pendentes (só gerente) | Pedidos de bolsa ou desconto esperando decisão. A IA não oferece nada até a decisão. |
 | Menções para você | Notas internas em que alguém chamou você com @. |
 | Responder agora | Famílias que escreveram e esperam resposta, com o trecho da última mensagem ou "mandou um áudio". |
-| Agenda de hoje | Visitas, aulas experimentais, diagnósticos e a Prova de Bolsas do dia, com a situação do lembrete. |
+| Agenda de hoje | Provas de Bolsas, visitas, diagnósticos e aulas experimentais do PAS do dia, com a situação do lembrete. |
 | Próximos passos para hoje | Tarefas que vencem hoje ou estão atrasadas. |
 | Esfriando | Negócios parados além do prazo da etapa, com o texto de follow-up que a IA sugere. |
 
 - **Por que agora**: cada item diz por que está na fila, por exemplo "Escreveu há 2 h" ou "Parado há 5 dias em Visita agendada, que esfria após 4 dias".
-- **Por que esta chance**: cada família tem a chance de matrícula (alta, média ou baixa) e a IA explica o que pesa a favor e contra, como "tem aula experimental amanhã", "veio por indicação" ou "está esfriando".
+- **Por que esta chance**: cada família tem a chance de matrícula (alta, média ou baixa) e a IA explica o que pesa a favor e contra, como "tem Prova de Bolsas amanhã", "veio por indicação" ou "está esfriando".
 - **Um clique para agir**: cada item tem o botão certo (responder, abrir o card, decidir a aprovação).
 - **Meta do mês**: o atendente vê a própria meta; a gerente, a da unidade.
 - Como gerente, a fila mostra a equipe toda.
@@ -111,19 +118,18 @@ Cada aba é uma frente da unidade, com o número de negócios em aberto. As etap
 
 | Frente | Etapas |
 |---|---|
-| Prep. Colégios Militares | Primeiro contato, Inscrito na Prova de Bolsas, Fez a prova, Proposta de bolsa, Matrícula |
+| Prep. Colégios Militares (Método Turbo) | Primeiro contato, Prova de Bolsas agendada, Fez a prova, Proposta de bolsa, Matrícula |
 | Colégio MAG | Primeiro contato, Visita agendada, Visita realizada, Proposta enviada, Matrícula |
-| Método Turbo | Primeiro contato, Aula experimental agendada, Aula experimental feita, Proposta enviada, Matrícula |
 | Carreiras Militares (Curso Seleção) | Primeiro contato, Diagnóstico agendado, Aula experimental, Proposta enviada, Matrícula |
 | MAG PAS | Primeiro contato, Aula experimental agendada, Aula experimental feita, Proposta enviada, Matrícula |
 
-Cada etapa tem um prazo (por exemplo, 2 dias no primeiro contato e 7 dias para quem se inscreveu na Prova de Bolsas). Passou do prazo sem conversa, o card fica "esfriando".
+Cada etapa tem um prazo (por exemplo, 2 dias no primeiro contato e 5 dias com a Prova de Bolsas agendada). Passou do prazo sem conversa, o card fica "esfriando".
 
 ### O card no funil
 
 Por padrão, o card mostra:
 
-- responsável, aluno, série e objetivo;
+- responsável, aluno, série, turma e objetivo. No preparatório, a turma do Método Turbo vem da série ("Davi, 4º ano, 4º Turbo"); no MAG PAS, a turma PAS 1, 2 ou 3;
 - iniciais de quem atende;
 - chance de matrícula;
 - alertas: esfriando, aguardando aprovação, família aguardando resposta;
@@ -147,7 +153,7 @@ A coluna Matrícula mostra as matrículas dos últimos 14 dias.
 - **Filtros rápidos**: Chance alta, Esfriando, Família aguardando e Turma complementar (este último só nas frentes com a caixa de turmas).
 - **Visões salvas** da equipe: Perto de fechar, Responder primeiro, Resgatar quem esfriou e Oferecer turma complementar. Cada pessoa também pode salvar a própria visão com os filtros do momento.
 - **Campos do card**: liga e desliga cada informação do card e tem um modo compacto. Também dá para mostrar a origem do contato, os dias na etapa e a mensalidade de referência.
-- **Totais por coluna**: cada coluna mostra quantos negócios tem e a soma das mensalidades de referência (valores de exemplo, ainda a confirmar com a MAG).
+- **Totais por coluna**: cada coluna mostra quantos negócios tem e a soma das mensalidades de referência (valores de exemplo, ainda a confirmar com a MAG). No preparatório, o valor de exemplo segue a turma: um para 3º e 4º Turbo, outro para 5º e 9º Turbo.
 
 ### Cadastro em até 4 campos
 
@@ -165,13 +171,13 @@ Clicar num card abre a jornada completa da família, numa gaveta à direita.
 
 | Parte do card | O que faz |
 |---|---|
-| Cabeçalho | Frente, unidade, responsável, aluno e série. No MAG PAS, mostra também a turma (PAS 1, 2 ou 3). |
+| Cabeçalho | Frente, unidade, responsável, aluno e série. Mostra também a turma: a do Método Turbo no preparatório, PAS 1, 2 ou 3 no MAG PAS. |
 | Anotação fixada | Fica no topo do card aberto e no card do funil, por exemplo "O irmão da Sofia já estuda na unidade". |
 | Etapa e chance | "Mover para" e a chance de matrícula. |
 | Próximo passo e follow-up | O que fazer e até quando. O follow-up automático sai quando a etapa esfria e pode ser pausado. |
 | Resumir com a IA | Resumo em blocos: quem é, o que procura, atenção, onde está, pendente e próximo passo. O resumo pode virar anotação. |
 | Documentos da matrícula | Checklist na etapa final: certidão de nascimento, RG e CPF do responsável, comprovante de residência, histórico escolar e contrato assinado. |
-| Turmas complementares | Caixa com Fênix, Aceleração e Reforço, nas frentes Colégio MAG, Colégios Militares e Método Turbo (veja a [seção 12](#12-trilha-do-mag-mag-pas-e-turmas-complementares)). |
+| Turmas complementares | Caixa com Fênix, Aceleração e Reforço, nas frentes Colégio MAG e Prep. Colégios Militares (veja a [seção 12](#12-trilha-do-mag-mag-pas-e-turmas-complementares)). |
 | Perfil preenchido pela IA | Os dados que a IA leu na conversa, cada um com a origem (veja abaixo). |
 | Anotações | Notas da equipe, com autor e data. Qualquer anotação pode ser fixada. |
 | Conversa | Atalho para a conversa no WhatsApp. |
@@ -186,13 +192,13 @@ Cada campo do perfil tem o sinal ✦ e a origem, como "lido na mensagem de 04/12
 
 ### Trocar de frente
 
-Uma família que muda de interesse, por exemplo do Turbo para o Preparatório, troca de frente sem contar como perda. Conversa e histórico continuam, e o card entra na primeira etapa da nova frente. Só aparecem as frentes da unidade.
+Uma família que muda de interesse, por exemplo do Prep. Colégios Militares para o Curso Seleção, troca de frente sem contar como perda. Conversa e histórico continuam, e o card entra na primeira etapa da nova frente. Só aparecem as frentes da unidade.
 
 ### Transferir de unidade
 
 Gerência e diretoria transferem. O diálogo pede:
 
-- **Frente no destino**: mantém a frente atual quando ela existe lá. Quem está no Turbo da Asa Norte e quer o Colégio vai para Águas Claras já no Colégio MAG. Quem está no Curso Seleção e muda para Águas Claras escolhe uma frente de lá.
+- **Frente no destino**: mantém a frente atual quando ela existe lá. Quem está no Prep. Colégios Militares da Asa Norte e quer o Colégio vai para Águas Claras já no Colégio MAG. Quem está no Curso Seleção e muda para Águas Claras escolhe uma frente de lá.
 - **Motivo**: a família mudou de bairro, prefere a outra unidade, ou a frente ou turma procurada só existe na outra unidade.
 - **Resumo da IA**, que vai junto e fica fixado no topo do card na unidade de destino.
 
@@ -220,7 +226,8 @@ O que a IA faz em cada situação:
 | Bolsa para o MAG PAS, Fênix, Aceleração, Reforço ou Curso Seleção | Explica que a Prova de Bolsas 2027 vale só para o 3º, 4º, 5º e 9º Turbo, e oferece passar as condições com a coordenação. |
 | Pergunta que a base não responde | Diz que vai confirmar com a equipe, em vez de inventar. |
 | Pedido para falar com uma pessoa ou reclamação | Passa a conversa para a gerência, com o resumo do caso. |
-| Pedido de horário | Procura vaga na agenda da unidade. "Enviar e reservar" envia a resposta, coloca a reserva na Agenda, avança o card e programa o lembrete da véspera. |
+| Pedido de horário | Procura vaga na agenda da unidade. "Enviar e reservar" envia a resposta, coloca a reserva na Agenda, avança o card e programa o lembrete da véspera. No preparatório, o horário é o da Prova de Bolsas. |
+| Pergunta sobre o Método Turbo | Explica que é o método do preparatório e diz a turma pela série do aluno. Oferece agendar a Prova de Bolsas; do 6º ao 8º ano, oferece o folder. |
 | Pergunta sobre uma turma complementar ou o MAG PAS | Responde com a ficha publicada: público, dias, horários e unidade. |
 | Depois de uma decisão da gerência | Oferece só a condição aprovada, ou explica a recusa. |
 
@@ -252,11 +259,12 @@ A semana da unidade, de segunda a sábado, com os horários e as vagas de cada t
 
 | Tipo | Frente | Unidades | Horários de exemplo | Vagas |
 |---|---|---|---|---|
+| Prova de Bolsas | Prep. Colégios Militares (Método Turbo) | As duas | Asa Norte: um horário por dia, de segunda a sexta (9h ou 14h), e sábado 8h. Águas Claras: um horário por dia, de segunda a sexta (9h ou 14h) | 8 |
 | Visita à unidade | Colégio MAG | Águas Claras | Terça 16h, quinta 15h, sábado 10h | 4 |
-| Aula experimental | Método Turbo | As duas | Quarta 14h, sábado 9h | 6 |
 | Diagnóstico | Curso Seleção | Asa Norte | Segunda a sexta, 14h | 3 |
 | Aula experimental do PAS | MAG PAS | As duas | Quarta 16h, sábado 10h | 8 |
-| Prova de Bolsas | Colégios Militares e Turbo | As duas | Sábado, 8h | 30 |
+
+Como no site do MAG, cada família agenda a própria Prova de Bolsas: na Asa Norte de segunda a sábado, com sábado pela manhã; em Águas Claras de segunda a sexta. O destaque no alto da Agenda mostra quantas provas a semana tem e quantas vagas ainda estão livres. O resultado sai em até 2 dias úteis e é entregue presencialmente.
 
 - Cada reserva mostra a família, o aluno, quem atende e se foi reservada pela IA.
 - O lembrete automático sai na véspera, às 18h.
@@ -363,7 +371,7 @@ Frente própria, nas duas unidades, para estudantes da 1ª à 3ª série do Ensi
 
 ### Caixa "Turmas complementares"
 
-Fica no card do Colégio MAG, dos Colégios Militares e do Método Turbo. A família continua no funil em que entrou, e a turma é uma oferta a mais.
+Fica no card do Colégio MAG e do Prep. Colégios Militares. A família continua no funil em que entrou, e a turma é uma oferta a mais. No preparatório, a Turma Fênix é a outra opção ao 5º Turbo, não uma soma: o botão de adicionar avisa "outra opção no 5º ano", e a IA não a sugere.
 
 | Turma | Para quem | Onde | Dias e horários publicados |
 |---|---|---|---|
@@ -444,7 +452,7 @@ Situação no DeskcommCRM: **Pronto** (já faz), **Configurar** (faz, mas precis
 | 7 | A IA diz que vai confirmar quando não sabe | Configurar | Conversas > Roberto Nunes (pergunta sobre transporte). |
 | 8 | Follow-up automático e "esfriando" | Pronto | Card da Camila Teixeira. |
 | 9 | Motivo de perda obrigatório | Pronto | Marcar o card da Camila como perdido. |
-| 10 | Trocar de frente sem contar como perda | Pronto | Card do Roberto > Trocar de frente. |
+| 10 | Trocar de frente sem contar como perda | Pronto | Card do Roberto > Trocar de frente (por exemplo, para o Curso Seleção). |
 | 11 | Campanha só da unidade, só com consentimento | Pronto | Como Juliana, em Campanhas, abra o rascunho. |
 | 12 | Poucos papéis, com nomes claros | Configurar | Configurações > Papéis. |
 | 13 | Painel do grupo com os 7 indicadores | Desenvolver | Como Helena, no Painel do grupo. |
@@ -455,7 +463,7 @@ Situação no DeskcommCRM: **Pronto** (já faz), **Configurar** (faz, mas precis
 | # | Passo | Situação | Onde ver |
 |---|---|---|---|
 | 15 | Meu dia | Desenvolver | Tela inicial da Ana; como Juliana, a fila da equipe. |
-| 16 | A IA marca a visita na conversa | Configurar | Conversas > Camila Teixeira: a família pede sábado de manhã. |
+| 16 | A IA marca horário na conversa | Configurar | Conversas > Camila Teixeira: a família pede sábado de manhã, e a IA agenda a Prova de Bolsas do Davi no sábado às 8h. |
 | 17 | Metas e previsão do mês | Configurar | Painel, como Helena ou Juliana. |
 | 18 | Pergunte ao CRMAG | Desenvolver | Painel, como Helena. Como Juliana, pergunte sobre Águas Claras. |
 | 19 | Qualidade e sala de testes da IA | Desenvolver | Como Juliana, IA da unidade. Aprove "Transporte escolar". |

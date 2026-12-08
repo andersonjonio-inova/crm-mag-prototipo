@@ -98,18 +98,22 @@
 
   const FRENTES = [
     {
-      id: 'prepcm', nome: 'Prep. Colégios Militares', curto: 'Colégios Militares', unidades: ['an', 'ac'],
+      // O preparatório para os colégios militares usa o Método Turbo: a turma vem da série
+      // (3º, 4º, 5º e 9º Turbo; do 6º ao 8º ano, a Turma de Aceleração leva ao 9º Turbo).
+      // A família entra pela Prova de Bolsas, agendada com a unidade.
+      id: 'prepcm', nome: 'Prep. Colégios Militares (Método Turbo)', curto: 'Colégios Militares', unidades: ['an', 'ac'],
       lead: 'Candidato', leadPlural: 'Candidatos', ganho: 'Matrícula',
       etapas: [
-        { nome: 'Primeiro contato', janelaH: 48, proximo: 'Convidar para a Prova de Bolsas' },
-        { nome: 'Inscrito na Prova de Bolsas', janelaH: 168, proximo: 'Enviar orientações para o dia da prova' },
+        { nome: 'Primeiro contato', janelaH: 48, proximo: 'Agendar a Prova de Bolsas' },
+        { nome: 'Prova de Bolsas agendada', janelaH: 120, proximo: 'Confirmar a prova e enviar as orientações' },
         { nome: 'Fez a prova', janelaH: 72, proximo: 'Apresentar o resultado e a bolsa' },
         { nome: 'Proposta de bolsa', janelaH: 120, proximo: 'Retomar a proposta com a família' },
         { nome: 'Matrícula', ganho: true },
       ],
       perdas: ['Sem retorno', 'Não fez a prova', 'Valor acima do orçamento', 'Escolheu outro preparatório', 'Horário incompatível'],
-      medias: [1, 5, 2, 4], avanco: [0.78, 0.7, 0.75, 0.55],
-      series: ['4º ano', '5º ano', '5º ano', '9º ano'], objetivos: ['CMB', 'CMT', 'CMDP II'],
+      medias: [1, 4, 2, 4], avanco: [0.78, 0.72, 0.78, 0.56],
+      series: ['3º ano', '4º ano', '4º ano', '5º ano', '5º ano', '5º ano', '6º ano', '7º ano', '8º ano', '9º ano', '9º ano', '9º ano'],
+      objetivos: ['CMB', 'CMT', 'CMDP II'],
     },
     {
       id: 'colegio', nome: 'Colégio MAG', curto: 'Colégio', unidades: ['ac'],
@@ -124,22 +128,6 @@
       perdas: ['Sem retorno', 'Mensalidade acima do orçamento', 'Escolheu outra escola', 'Distância ou transporte', 'Mudança de cidade'],
       medias: [1.2, 3, 1.5, 5], avanco: [0.72, 0.7, 0.8, 0.5],
       series: ['2º ano', '4º ano', '6º ano', '7º ano', '8º ano', '9º ano', '1ª série EM'], objetivos: ['Ensino regular'],
-    },
-    {
-      id: 'turbo', nome: 'Método Turbo', curto: 'Turbo', unidades: ['an', 'ac'],
-      lead: 'Família', leadPlural: 'Famílias', ganho: 'Matrícula',
-      etapas: [
-        { nome: 'Primeiro contato', janelaH: 48, proximo: 'Agendar a aula experimental' },
-        { nome: 'Aula experimental agendada', janelaH: 96, proximo: 'Confirmar a aula experimental' },
-        { nome: 'Aula experimental feita', janelaH: 72, proximo: 'Conversar sobre a aula com a família' },
-        { nome: 'Proposta enviada', janelaH: 96, proximo: 'Retomar a proposta com a família' },
-        { nome: 'Matrícula', ganho: true },
-      ],
-      perdas: ['Sem retorno', 'Valor acima do orçamento', 'Horário incompatível', 'Escolheu outro reforço', 'Aluno sem interesse'],
-      medias: [1, 3, 1.5, 4], avanco: [0.8, 0.72, 0.82, 0.6],
-      // Do 6º ao 8º ano a família já mira o 9º Turbo; até lá, a trilha indica a Turma de Aceleração.
-      series: ['3º ano', '4º ano', '5º ano', '5º ano', '6º ano', '7º ano', '8º ano', '9º ano', '9º ano'], objetivos: ['3º Turbo', '4º Turbo', '5º Turbo', '9º Turbo'],
-      objetivosDa: (serie) => { const ano = parseInt(serie, 10); return [`${ano >= 6 && ano <= 8 ? 9 : ano}º Turbo`]; },
     },
     {
       // Curso Seleção: marca própria do grupo para escolas e academias militares.
@@ -178,13 +166,21 @@
   ];
 
   const frentesDaUnidade = (u) => FRENTES.filter((f) => f.unidades.includes(u));
+  // Turma do Método Turbo pela série: 3º, 4º, 5º e 9º Turbo. Do 6º ao 8º ano não há Turbo:
+  // a família mira o 9º Turbo, e a Turma de Aceleração (só na Asa Norte) prepara o caminho.
+  function turmaTurbo(serie) {
+    const m = /^(\d)º ano$/.exec(serie || '');
+    if (!m) return null;
+    const a = +m[1];
+    if ([3, 4, 5, 9].includes(a)) return `${a}º Turbo`;
+    return a >= 6 && a <= 8 ? 'rumo ao 9º Turbo' : null;
+  }
   const ofereceFrente = (u, fid) => FRENTES.some((f) => f.id === fid && f.unidades.includes(u));
 
   const ORIGENS = ['Formulário Prova de Bolsas', 'WhatsApp direto', 'Anúncio Instagram', 'Anúncio Google', 'Indicação', 'Site'];
   const PESO_ORIGEM = {
-    prepcm: [['Formulário Prova de Bolsas', 6], ['WhatsApp direto', 2], ['Anúncio Instagram', 2], ['Anúncio Google', 1.5], ['Indicação', 1.5], ['Site', 1]],
+    prepcm: [['Formulário Prova de Bolsas', 5], ['WhatsApp direto', 2.2], ['Anúncio Instagram', 2.5], ['Anúncio Google', 1.3], ['Indicação', 1.8], ['Site', 1]],
     colegio: [['Formulário Prova de Bolsas', 0.5], ['WhatsApp direto', 3], ['Anúncio Instagram', 1.5], ['Anúncio Google', 2], ['Indicação', 3], ['Site', 1.5]],
-    turbo: [['Formulário Prova de Bolsas', 2], ['WhatsApp direto', 2.5], ['Anúncio Instagram', 3], ['Anúncio Google', 1], ['Indicação', 2], ['Site', 1]],
     carreiras: [['Formulário Prova de Bolsas', 0.5], ['WhatsApp direto', 2], ['Anúncio Instagram', 2.5], ['Anúncio Google', 3], ['Indicação', 1.5], ['Site', 1.5]],
     pas: [['Formulário Prova de Bolsas', 0.2], ['WhatsApp direto', 2.5], ['Anúncio Instagram', 3], ['Anúncio Google', 2], ['Indicação', 2.5], ['Site', 1.5]],
   };
@@ -211,13 +207,14 @@
   /* ---------- Base de conhecimento de demonstração ---------- */
   // A base real é montada na descoberta, com a coordenação de cada frente.
   const BASE_CONHECIMENTO = [
-    { titulo: 'Prova de Bolsas 2027', texto: 'Bolsa de até 50% nas parcelas do 3º, 4º, 5º e 9º Turbo em 2027, conforme o resultado na prova. Não vale para Turma Fênix, Aceleração, Reforço, MAG PAS nem Curso Seleção. Não vale para matrícula e material. Inscrição de R$ 50. Regras completas no edital.' },
+    { titulo: 'Método Turbo', texto: 'É o método do Prep. Colégios Militares. 3º, 4º e 5º Turbo rumo ao 6º ano do CMB, do CMT e do CMDP II; 9º Turbo rumo à 1ª série do Ensino Médio. No 5º ano, a Turma Fênix é a outra opção. Do 6º ao 8º ano, a Turma de Aceleração. A turma é indicada pela série de 2027.' },
+    { titulo: 'Prova de Bolsas 2027', texto: 'Bolsa de até 50% nas parcelas do 3º, 4º, 5º e 9º Turbo em 2027, conforme o resultado na prova. Agendada com a unidade: na Asa Norte de segunda a sábado, com sábado pela manhã; em Águas Claras de segunda a sexta. Resultado em até 2 dias úteis, entregue presencialmente. Não vale para Turma Fênix, Aceleração, Reforço, MAG PAS nem Curso Seleção. Não vale para matrícula e material. Inscrição de R$ 50. Regras completas no edital.' },
     { titulo: 'Turma Fênix', texto: '5º ano. Matemática, Língua Portuguesa e Produção Textual para o 6º ano dos colégios militares. Terça, quarta e quinta, das 8h às 11h30 ou das 14h às 17h30, no MAG Asa Norte. Outra opção ao 5º Turbo.' },
     { titulo: 'Turma de Aceleração', texto: '6º ao 8º ano. Português e Matemática em turmas reduzidas. Segunda e sexta ou quarta e sexta, das 14h às 17h30, no MAG Asa Norte.' },
     { titulo: 'Reforço e aulas particulares', texto: 'Português, Matemática, Inglês, Biologia, Química e Física, do Fundamental ao Médio. Pacotes a partir de 2 horas/aula.' },
     { titulo: 'MAG PAS', texto: 'PAS 1, 2 e 3 aprofundam os conteúdos da 1ª, 2ª e 3ª série do Ensino Médio para cada etapa do PAS/UnB. O PAS 3 também prepara para vestibular e ENEM.' },
     { titulo: 'Curso Seleção', texto: 'Preparatório para escolas e academias militares: EPCAr e Colégio Naval; EsPCEx, AFA, Escola Naval e EFOMM. Marca própria do grupo, só no MAG Asa Norte. A Prova de Bolsas do MAG não vale para o Curso Seleção.' },
-    { titulo: 'Onde funciona cada frente', texto: 'Colégio MAG: só em Águas Claras. Turma Fênix, Turma de Aceleração e Curso Seleção: só na Asa Norte. Método Turbo, Prep. Colégios Militares, Reforço e MAG PAS: nas duas unidades.' },
+    { titulo: 'Onde funciona cada frente', texto: 'Colégio MAG: só em Águas Claras. Turma Fênix, Turma de Aceleração e Curso Seleção: só na Asa Norte. Prep. Colégios Militares (Método Turbo), Reforço e MAG PAS: nas duas unidades.' },
     { titulo: 'O que a IA não decide', texto: 'Percentual de bolsa, desconto, vaga garantida e condição de pagamento. Esses pedidos vão para a gerente da unidade.' },
     { titulo: 'Visitas à unidade', texto: 'Colégio MAG, em Águas Claras. Exemplo de demonstração: quinta às 15h e sábado às 10h. Os horários reais vêm da agenda da unidade.' },
     { titulo: 'Turnos', texto: 'Exemplo de demonstração: turmas de manhã e de tarde, conforme a frente e a série.' },
@@ -243,8 +240,8 @@
     const ritmoBase = { an: 2.4, ac: 2.0 };
     // Cada unidade só gera leads das frentes que oferece.
     const pesoFrente = {
-      an: [['prepcm', 3.2], ['turbo', 2.6], ['carreiras', 2.2]],
-      ac: [['prepcm', 3.2], ['colegio', 3], ['turbo', 2.2]],
+      an: [['prepcm', 5.8], ['carreiras', 2.2]],
+      ac: [['prepcm', 5.4], ['colegio', 3]],
     };
     const ritmoDono = {};
     Object.values(EQUIPE).flat().forEach((nome, i) => { ritmoDono[nome] = 0.75 + ((i * 37) % 10) / 16; });
@@ -353,7 +350,7 @@
     destaque.negocios.forEach((n) => negocios.push(n));
 
     return {
-      versao: 4,
+      versao: 5,
       base: agora,
       negocios,
       contatos,
@@ -362,7 +359,7 @@
       campanhas: [
         {
           id: 'cp1', unidade: 'an', nome: 'Prova de Bolsas 2027: convite', status: 'Rascunho', criadoPor: 'Juliana Mota', criadoEm: agora - 2 * DIA,
-          frentes: ['prepcm', 'turbo'], etapas: 'abertos', modelo: 'convite_prova_bolsas',
+          frentes: ['prepcm'], etapas: 'abertos', modelo: 'convite_prova_bolsas',
         },
         {
           id: 'cp2', unidade: 'ac', nome: 'Prova de Bolsas 2027: lembrete', status: 'Enviada', criadoPor: 'Marta Lopes', criadoEm: agora - 12 * DIA,
@@ -410,11 +407,11 @@
       id: 'd-patricia', unidade: 'an', frente: 'prepcm', etapa: 1, dono: 'Ana Ribeiro', origem: 'Formulário Prova de Bolsas', chance: 'alta',
       resp: 'Patrícia Gomes', gResp: 'f', tel: '(61) 90000-1101', aluno: 'Lucas', gAluno: 'm', serie: '5º ano', objetivo: 'CMB',
       criadoH: 52, etapaH: 50, resposta: 4, proximo: 'Responder a dúvida sobre a bolsa', proximoEm: 1,
-      perfilIA: [['Aluno', 'Lucas, 5º ano'], ['Objetivo', 'CMB, entrada no 6º ano'], ['Escola atual', 'Pública, na Asa Norte'], ['Turno preferido', 'Tarde'], ['Interesse', 'Prova de Bolsas 2027'], ['Atenção', 'Perguntou se a bolsa de 50% é garantida']],
+      perfilIA: [['Aluno', 'Lucas, 5º ano'], ['Objetivo', 'CMB, entrada no 6º ano'], ['Escola atual', 'Pública, na Asa Norte'], ['Turno preferido', 'Tarde'], ['Interesse', '5º Turbo e Prova de Bolsas 2027'], ['Prova de Bolsas', 'Sábado, às 8h'], ['Atenção', 'Perguntou se a bolsa de 50% é garantida']],
       notas: [{ texto: 'Mãe prefere contato depois das 18h.', por: 'Ana Ribeiro', em: h(49), fixada: true }],
       conversa: [
-        [50, 'sistema', 'Inscrição recebida pelo formulário da Prova de Bolsas 2027.'],
-        [49.6, 'equipe', 'Oi, Patrícia! Aqui é a Ana, do MAG Asa Norte. Recebemos a inscrição do Lucas na Prova de Bolsas.', { por: 'Ana Ribeiro' }],
+        [50, 'sistema', 'Inscrição recebida pelo formulário da Prova de Bolsas 2027. Prova agendada para sábado, às 8h.'],
+        [49.6, 'equipe', 'Oi, Patrícia! Aqui é a Ana, do MAG Asa Norte. Recebemos a inscrição do Lucas na Prova de Bolsas, no sábado às 8h.', { por: 'Ana Ribeiro' }],
         [49.6, 'equipe', 'Quer que eu te envie as orientações para o dia da prova?', { por: 'Ana Ribeiro' }],
         [30, 'familia', 'Quero sim! O Lucas está no 5º ano e anda bem animado para tentar o CMB.'],
         [29.5, 'equipe', 'Que ótimo! Vou te mandar tudo por aqui. O Lucas já fez algum simulado antes?', { por: 'Ana Ribeiro', ia: true }],
@@ -424,33 +421,33 @@
     });
 
     caso({
-      id: 'd-roberto', unidade: 'an', frente: 'turbo', etapa: 1, dono: 'Ana Ribeiro', origem: 'Indicação', chance: 'media',
-      resp: 'Roberto Nunes', gResp: 'm', tel: '(61) 90000-1102', aluno: 'Sofia', gAluno: 'f', serie: '8º ano', objetivo: '9º Turbo',
-      criadoH: 98, etapaH: 70, resposta: 7, proximo: 'Confirmar a aula experimental', proximoEm: 30,
-      perfilIA: [['Aluna', 'Sofia, 8º ano'], ['Interesse', '9º Turbo em 2027'], ['Escola atual', 'Particular, em Sobradinho'], ['Motivo', 'Quer mais preparação para o Ensino Médio'], ['Aula experimental', 'Quarta, às 14h']],
+      id: 'd-roberto', unidade: 'an', frente: 'prepcm', etapa: 1, dono: 'Ana Ribeiro', origem: 'Indicação', chance: 'media',
+      resp: 'Roberto Nunes', gResp: 'm', tel: '(61) 90000-1102', aluno: 'Sofia', gAluno: 'f', serie: '8º ano', objetivo: null,
+      criadoH: 98, etapaH: 70, resposta: 7, proximo: 'Confirmar a prova e enviar as orientações', proximoEm: 30,
+      perfilIA: [['Aluna', 'Sofia, 8º ano'], ['Interesse', '9º Turbo em 2027'], ['Escola atual', 'Particular, em Sobradinho'], ['Motivo', 'Quer mais preparação para o Ensino Médio'], ['Prova de Bolsas', 'Quarta, às 14h']],
       // Corrigido pela Ana depois de uma ligação: a IA não mexe mais neste campo.
       perfilEditado: { 'Escola atual': { v: 'Particular, em Sobradinho (Colégio Ipê)', por: 'Ana Ribeiro', em: h(96) } },
       notas: [{ texto: 'O irmão da Sofia, Tiago, já estuda na unidade: faz o MAG PAS 1.', por: 'Ana Ribeiro', em: h(97.5), fixada: true }],
       conversa: [
         [98, 'familia', 'Boa tarde! Uma amiga indicou o MAG. A Sofia está no 8º ano e queremos mais preparação para o Ensino Médio. Vocês têm vaga no 9º Turbo em 2027?'],
         [97.8, 'equipe', 'Boa tarde, Roberto! Que bom que veio por indicação. Temos turmas do 9º Turbo em 2027, sim.', { por: 'Ana Ribeiro' }],
-        [97.8, 'equipe', 'Que tal uma aula experimental para a Sofia? Tenho quarta às 14h ou sábado às 9h.', { por: 'Ana Ribeiro', ia: true }],
+        [97.8, 'equipe', 'Com a Prova de Bolsas 2027, a Sofia concorre a até 50% de desconto no 9º Turbo. Tenho quarta às 14h ou sábado às 8h. Qual fica melhor?', { por: 'Ana Ribeiro', ia: true }],
         [70.2, 'familia', 'Quarta às 14h fica ótimo.'],
-        [70, 'sistema', 'Aula experimental agendada para quarta, às 14h.'],
+        [70, 'sistema', 'Prova de Bolsas agendada para quarta, às 14h.'],
         [3, 'familia', 'Vocês têm transporte escolar ou alguma parceria com van?'],
       ],
       proximasFamilia: ['Certo, obrigado. Até quarta!'],
     });
 
     caso({
-      id: 'd-camila', unidade: 'an', frente: 'turbo', etapa: 0, dono: 'Ana Ribeiro', origem: 'Anúncio Instagram', chance: 'baixa',
-      resp: 'Camila Teixeira', gResp: 'f', tel: '(61) 90000-1103', aluno: 'Davi', gAluno: 'm', serie: '4º ano', objetivo: '4º Turbo',
-      criadoH: 79, etapaH: 79, resposta: 9, proximo: 'Agendar a aula experimental', followupEm: 6,
+      id: 'd-camila', unidade: 'an', frente: 'prepcm', etapa: 0, dono: 'Ana Ribeiro', origem: 'Anúncio Instagram', chance: 'baixa',
+      resp: 'Camila Teixeira', gResp: 'f', tel: '(61) 90000-1103', aluno: 'Davi', gAluno: 'm', serie: '4º ano', objetivo: null,
+      criadoH: 79, etapaH: 79, resposta: 9, proximo: 'Agendar a Prova de Bolsas', followupEm: 6,
       perfilIA: [['Aluno', 'Davi, 4º ano'], ['Interesse', '4º Turbo'], ['Origem', 'Anúncio no Instagram'], ['Situação', 'Sem resposta há 3 dias']],
       conversa: [
         [79, 'familia', 'Vi o anúncio do Turbo no Instagram. É para o Davi, que está no 4º ano. Como funciona?'],
-        [78.8, 'equipe', 'Oi, Camila! O 4º Turbo é a turma do Método Turbo para quem está no 4º ano.', { por: 'Ana Ribeiro' }],
-        [78.8, 'equipe', 'Posso reservar uma aula experimental para o Davi conhecer?', { por: 'Ana Ribeiro', ia: true }],
+        [78.8, 'equipe', 'Oi, Camila! O 4º Turbo é a turma do Método Turbo para o 4º ano: uma acelerada em Matemática e Português, rumo ao 6º ano dos colégios militares.', { por: 'Ana Ribeiro' }],
+        [78.8, 'equipe', 'Posso agendar a Prova de Bolsas 2027 para o Davi? Ele concorre a até 50% de desconto.', { por: 'Ana Ribeiro', ia: true }],
       ],
       proximasFamilia: ['Oi, desculpa a demora! Pode ser no sábado de manhã?'],
     });
@@ -475,7 +472,7 @@
       id: 'd-renata', unidade: 'ac', frente: 'prepcm', etapa: 2, dono: 'Bruno Lima', origem: 'Formulário Prova de Bolsas', chance: 'alta',
       resp: 'Renata Faria', gResp: 'f', tel: '(61) 90000-1201', aluno: 'Pedro', gAluno: 'm', serie: '5º ano', objetivo: 'CMB',
       criadoH: 260, etapaH: 30, resposta: 11, proximo: 'Apresentar o resultado e a bolsa', proximoEm: 18,
-      perfilIA: [['Aluno', 'Pedro, 5º ano'], ['Objetivo', 'CMB'], ['Prova de Bolsas', 'Realizada no sábado'], ['Turno preferido', 'Manhã']],
+      perfilIA: [['Aluno', 'Pedro, 5º ano'], ['Objetivo', 'CMB'], ['Interesse', '5º Turbo'], ['Prova de Bolsas', 'Já fez a prova'], ['Turno preferido', 'Manhã']],
       conversa: [
         [260, 'sistema', 'Inscrição recebida pelo formulário da Prova de Bolsas 2027.'],
         [259, 'equipe', 'Oi, Renata! Aqui é o Bruno, do MAG Águas Claras. A inscrição do Pedro está confirmada.', { por: 'Bruno Lima' }],
@@ -487,15 +484,16 @@
     });
 
     caso({
-      id: 'd-eduardo', unidade: 'ac', frente: 'turbo', etapa: 1, dono: 'Fernanda Alves', origem: 'WhatsApp direto', chance: 'alta',
-      resp: 'Eduardo Pires', gResp: 'm', tel: '(61) 90000-1202', aluno: 'Clara', gAluno: 'f', serie: '9º ano', objetivo: '9º Turbo',
-      criadoH: 70, etapaH: 46, resposta: 15, proximo: 'Confirmar a aula experimental', proximoEm: 26,
-      perfilIA: [['Aluna', 'Clara, 9º ano'], ['Interesse', '9º Turbo'], ['Aula experimental', 'Sábado, às 9h']],
+      id: 'd-eduardo', unidade: 'ac', frente: 'prepcm', etapa: 1, dono: 'Fernanda Alves', origem: 'WhatsApp direto', chance: 'alta',
+      resp: 'Eduardo Pires', gResp: 'm', tel: '(61) 90000-1202', aluno: 'Clara', gAluno: 'f', serie: '9º ano', objetivo: 'CMB',
+      criadoH: 70, etapaH: 46, resposta: 15, proximo: 'Confirmar a prova e enviar as orientações', proximoEm: 26,
+      perfilIA: [['Aluna', 'Clara, 9º ano'], ['Interesse', '9º Turbo'], ['Objetivo', 'CMB, 1ª série do Ensino Médio'], ['Prova de Bolsas', 'Sexta, às 9h']],
       conversa: [
-        [70, 'familia', 'Bom dia! Queria saber do 9º Turbo para minha filha, a Clara.'],
-        [69.7, 'equipe', 'Bom dia, Eduardo! Posso reservar uma aula experimental para a Clara no sábado às 9h?', { por: 'Fernanda Alves', ia: true }],
-        [46, 'familia', 'Pode reservar.'],
-        [4, 'familia', 'Posso levar a Clara um pouco mais cedo no sábado?'],
+        [70, 'familia', 'Bom dia! Queria saber do 9º Turbo para minha filha, a Clara. Ela quer tentar o CMB.'],
+        [69.7, 'equipe', 'Bom dia, Eduardo! O 9º Turbo prepara para a 1ª série do Ensino Médio dos colégios militares. Posso agendar a Prova de Bolsas da Clara para sexta às 9h?', { por: 'Fernanda Alves', ia: true }],
+        [46, 'familia', 'Pode agendar.'],
+        [45.9, 'sistema', 'Prova de Bolsas agendada para sexta, às 9h.'],
+        [4, 'familia', 'Posso levar a Clara um pouco mais cedo na sexta?'],
       ],
       proximasFamilia: ['Ótimo, obrigado!'],
     });
@@ -538,6 +536,6 @@
   }
 
   window.MAG_DADOS = {
-    DIA, HORA, UNIDADES, PAPEIS, PERFIS, EQUIPE, GERENTE, FRENTES, frentesDaUnidade, ofereceFrente, ORIGENS, MOTIVOS_GANHO, BASE_CONHECIMENTO, gerar,
+    DIA, HORA, UNIDADES, PAPEIS, PERFIS, EQUIPE, GERENTE, FRENTES, frentesDaUnidade, ofereceFrente, turmaTurbo, ORIGENS, MOTIVOS_GANHO, BASE_CONHECIMENTO, gerar,
   };
 })();
