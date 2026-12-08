@@ -8,7 +8,7 @@
   const D = window.MAG_DADOS;
   const { DIA, HORA } = D;
   const CHAVE = 'mag-crm-prototipo-v1';
-  const VERSAO = 2;
+  const VERSAO = 4;
   const CRM = (window.CRM = {});
 
   /* ---------- Estado ---------- */
@@ -18,7 +18,7 @@
     conversa: 'd-patricia', filtroConversas: 'todas', buscaContatos: '', limiteContatos: 40,
     filtro: { periodo: 30, unidade: 'todas', frente: 'todas' }, campanhaEditando: null,
     agendaSemana: 0, agendaSoMeus: false,
-    visao: 'todos', funilFiltros: { chance: false, esfriando: false, aguardando: false },
+    visao: 'todos', funilFiltros: { chance: false, esfriando: false, aguardando: false, turmas: false },
   });
   function estadoNovo() {
     const s = D.gerar(Date.now());
@@ -344,6 +344,7 @@
     CRM.salvar();
   };
   CRM.trocarFrente = function (n, novaFrente) {
+    if (!D.ofereceFrente(n.unidade, novaFrente)) return false;
     const de = frente(n.frente);
     const para = frente(novaFrente);
     guardarDesfazer(n, 'troca de frente');
@@ -459,6 +460,8 @@
         ? `(${digitos.slice(0, 2)}) ${digitos.slice(2, 6)}-${digitos.slice(6)}`
         : dados.telefone;
     const mesmoNumero = (c) => c.telefone.replace(/\D/g, '') === digitos;
+    // Cada unidade só cadastra nas frentes que oferece (o Colégio fica em Águas Claras; o Curso Seleção, na Asa Norte).
+    if (!D.ofereceFrente(u, dados.frente)) return { erro: 'frente' };
     const naUnidade = contatosDaUnidade(p, u).find(mesmoNumero);
     if (naUnidade) return { erro: 'duplicado', contato: naUnidade };
     // Verificação feita pelo servidor, sem expor nada à equipe da unidade.
@@ -502,7 +505,7 @@
     colegio: ['Quer agendar uma visita para conhecer a unidade?', 'Posso confirmar a visita?', 'Posso te enviar a proposta?', 'Conseguiram conversar sobre a proposta?'],
     turbo: ['Posso reservar uma aula experimental para {aluno}?', 'Posso confirmar a aula experimental?', 'Como foi a aula para {aluno}?', 'Conseguiram conversar sobre a proposta?'],
     carreiras: ['Posso agendar o diagnóstico?', 'Posso confirmar o diagnóstico?', 'Quer agendar a aula experimental?', 'Conseguiram conversar sobre a proposta?'],
-    selecao: ['Posso agendar uma conversa com a coordenação?', 'Posso te enviar a proposta?', 'Conseguiram conversar sobre a proposta?'],
+    pas: ['Posso reservar uma aula experimental do PAS para {aluno}?', 'Posso confirmar a aula experimental?', 'Como foi a aula para {aluno}?', 'Conseguiram conversar sobre a proposta?'],
   };
 
   CRM.followupTexto = function (n) {
@@ -541,6 +544,14 @@
         alerta: { tipo: 'humano', titulo: 'Pedido de atendimento humano', texto: 'A conversa vai para a fila da gerência, com o resumo do caso.' }, fonte: 'Regra de passagem para humano',
       });
     }
+    // A Prova de Bolsas vale só para 3º, 4º, 5º e 9º Turbo: a IA não estende a bolsa ao MAG PAS, às turmas complementares nem ao Curso Seleção.
+    const produto = CRM.trilha ? CRM.trilha.produtoCitado(t, n) : null;
+    if (produto && /bolsa|50 ?%/.test(t)) {
+      return r([`${nome}, a Prova de Bolsas 2027 vale para o 3º, 4º, 5º e 9º Turbo, então não se aplica ${produto.ao}.`, `As condições ${produto.do} são apresentadas pela coordenação. Posso pedir para ${artigo(GENERO_EQUIPE[gerente])} ${primeiroNome(gerente)} te passar os valores?`], {
+        alerta: { tipo: 'limite', titulo: 'Bolsa fora do edital', texto: 'O edital vale só para 3º, 4º, 5º e 9º Turbo. A IA não estende a bolsa ao MAG PAS, à Turma Fênix, à Aceleração, ao Reforço nem ao Curso Seleção.' },
+        fonte: 'Prova de Bolsas 2027',
+      });
+    }
     if (/bolsa|desconto|50 ?%|metade|garantid|preco|valor|mensalidade|quanto custa|irmao/.test(t)) {
       // Depois da decisão da gerência, a IA oferece só o que foi aprovado (ou explica a recusa).
       const assunto = /bolsa|50 ?%|garantid/.test(t) ? 'condição de bolsa' : 'pedido de desconto';
@@ -566,6 +577,15 @@
     // Respostas que a gerência aprovou para a base (tela IA da unidade) valem a partir da aprovação.
     const daBase = CRM.respostaDaBase ? CRM.respostaDaBase(n.unidade, t) : null;
     if (daBase) return r(daBase.bolhas(nome), { fonte: daBase.tema });
+    // Pergunta sobre uma turma complementar ou o MAG PAS: a IA responde com a ficha publicada.
+    const citada = produto && /fenix|aceleracao|reforco|particular|\bpas\b/.test(t) && /como funciona|horario|que dias|quais dias|tem turma|vaga|funciona|serve|para quem/.test(t) ? produto : null;
+    if (citada && citada.id !== 'pas') {
+      const tm = CRM.trilha.turma(citada.id);
+      return r([`${tm.nome}: ${tm.resumo.charAt(0).toLowerCase()}${tm.resumo.slice(1)}`, `${tm.quando}, no ${tm.unidades.map((u) => D.UNIDADES.find((x) => x.id === u).nome).join(' e no ')}. Posso ver a vaga com a coordenação?`], { fonte: tm.nome });
+    }
+    if (citada) {
+      return r(['O MAG PAS 1, 2 e 3 aprofunda os conteúdos de cada série do Ensino Médio para a etapa do PAS/UnB. O PAS 3 também prepara para vestibular e ENEM.', `Posso reservar uma aula experimental para ${oA}?`], { fonte: 'MAG PAS' });
+    }
     if (/resultado/.test(t)) {
       return r([`Oi, ${nome}! O resultado sai pela coordenação, e eu te aviso por aqui assim que estiver disponível.`, 'Quer que eu já reserve um horário para conversarmos sobre ele?'], { fonte: 'Prova de Bolsas 2027' });
     }

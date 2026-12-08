@@ -1,4 +1,4 @@
-/* CRM MAG, protótipo. Tokens da marca vêm do DESIGN.md do site da MAG. */
+/* CRMAG, protótipo. Tokens da marca vêm do DESIGN.md do site da MAG. */
 
 :root {
   --papel: #F7FAFD;
@@ -745,7 +745,7 @@ body.guia-aberto { overflow: hidden; }
 .meta-chave-prev { background: repeating-linear-gradient(135deg, #8FB8E3 0 3px, #B9D2EE 3px 5px); }
 .meta-chave-alvo { display: inline-block; width: 3px; height: 16px; margin: 0 8px 0 4px; vertical-align: -3px; background: var(--azul-noite); border-radius: 1px; }
 
-/* ---------- Painel: Pergunte ao CRM ---------- */
+/* ---------- Painel: Pergunte ao CRMAG ---------- */
 
 .filtros-boletim { margin-left: auto; }
 .painel-topo { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; margin-bottom: 16px; }
@@ -828,7 +828,6 @@ body.guia-aberto { overflow: hidden; }
 .agenda-horario[data-tipo="visita"] { --tipo: #0752A8; }
 .agenda-horario[data-tipo="aula"] { --tipo: #E0A100; }
 .agenda-horario[data-tipo="diagnostico"] { --tipo: #009A8E; }
-.agenda-horario[data-tipo="coordenacao"] { --tipo: #A23CBF; }
 .agenda-horario-passado { background: var(--papel); }
 .agenda-horario-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 13px; }
 .agenda-hora { font: 700 18px/1 var(--f-titulo); color: var(--azul-noite); }
@@ -1066,4 +1065,67 @@ body.guia-aberto { overflow: hidden; }
   .selo-origem, .bolha-interna, .nota-topo, .anexo-chip { border: 1px solid CanvasText; }
   .compositor-modos .modo[aria-pressed="true"] { outline: 2px solid Highlight; }
   .audio-onda span { background: CanvasText; forced-color-adjust: none; }
+}
+
+/* =================== Trilha do MAG: MAG PAS e turmas complementares =================== */
+
+.marca { flex-wrap: wrap; row-gap: 2px; }
+.marca-cr { color: #A9BCD8; }
+.marca-sub { flex-basis: 100%; white-space: nowrap; }
+.agenda-horario[data-tipo="aulapas"] { --tipo: #B4490E; }
+
+/* Caixa no card aberto */
+.trilha-linha { margin-top: 6px; padding-left: 10px; border-left: 3px solid var(--amarelo); font-size: 14px; color: var(--suave); }
+.turma-sugestao { margin-top: 12px; padding: 10px 12px; background: var(--azul-claro); border-radius: var(--r-controle); font-size: 14px; }
+.turma-sugestao .acoes-linha { margin-top: 8px; }
+.turmas-lista { display: grid; gap: 8px; margin-top: 12px; }
+.turma { padding: 10px 12px; background: var(--branco); border: 1px solid var(--linha); border-left: 4px solid var(--azul); border-radius: var(--r-controle); }
+.turma-proposta { border-left-color: var(--amarelo); }
+.turma-matriculado { border-left-color: var(--sucesso); }
+.turma-desistiu { border-left-color: var(--linha-forte); background: var(--papel); }
+.turma-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.turma-nome { font-size: 15px; }
+.turma-status select { font-size: 13.5px; padding: 4px 8px; }
+.turma-info { margin-top: 4px; font-size: 13px; color: var(--suave); }
+.turma-alerta { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 13px; font-weight: 600; color: #8A3B00; }
+.turma-alerta .icone { flex: none; }
+.turma-meta { margin-top: 4px; font-size: 12.5px; color: var(--suave); }
+.turma .acoes-linha { margin-top: 8px; }
+.turmas-adicionar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; font-size: 14px; }
+.btn-turma { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; font-size: 13.5px; }
+.btn-turma-nota { font-weight: 400; color: var(--suave); }
+.caixa-turmas > .nota { margin-top: 10px; }
+.selo-turma-interesse { background: var(--azul-claro); color: var(--azul-profundo); }
+.selo-turma-proposta { background: var(--amarelo-palido); color: var(--amarelo-tinta); }
+.selo-turma-matriculado { background: var(--sucesso-palido); color: #0F6337; }
+
+/* Selos no card do funil */
+.cartao-turmas { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.chip-turma { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px 1px 6px; background: var(--branco); border: 1px solid var(--linha-forte); border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--azul-profundo); }
+.chip-turma .icone { flex: none; }
+.chip-turma-proposta { background: var(--amarelo-palido); border-color: #E8C35A; color: var(--amarelo-tinta); }
+.chip-turma-matriculado { background: var(--sucesso-palido); border-color: #9ED3B4; color: #0F6337; }
+
+/* Painel */
+.turmas-painel { display: grid; grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr); gap: 20px 28px; align-items: center; }
+.turmas-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+.turmas-kpis dt { font-size: 13px; color: var(--suave); }
+.turmas-kpis dd { margin-top: 2px; font: 600 26px/1.1 var(--f-texto); color: var(--azul-noite); font-variant-numeric: tabular-nums; }
+.turmas-kpis dd span { font-size: 14px; font-weight: 500; color: var(--suave); }
+#g-turmas .barra-linha { grid-template-columns: minmax(8rem, 13rem) minmax(0, 1fr) 7.5rem; }
+
+@media (max-width: 900px) {
+  .turmas-painel { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  /* No celular a barra desce para uma linha própria: nome e valor em cima, barra na largura toda. */
+  #g-turmas .barra-linha { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "rotulo valor" "trilho trilho"; row-gap: 4px; }
+  #g-turmas .barra-rotulo { grid-area: rotulo; }
+  #g-turmas .barra-valor { grid-area: valor; }
+  #g-turmas .barra-trilho { grid-area: trilho; }
+  .turmas-kpis dd { font-size: 22px; }
+}
+@media (forced-colors: active) {
+  .chip-turma, .turma, .turma-sugestao { border: 1px solid CanvasText; }
+  .trilha-linha { border-left-color: CanvasText; }
 }

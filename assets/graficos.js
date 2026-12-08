@@ -263,14 +263,14 @@
         cel.tabIndex = 0;
         if (x.v == null) {
           cel.classList.add('mapa-vazia');
-          cel.textContent = 'sem leads';
+          cel.textContent = x.vazio || 'sem leads';
         } else {
           const idx = Math.min(RAMPA.length - 1, Math.floor((x.v / maxV) * RAMPA.length * 0.999));
           cel.style.background = RAMPA[idx];
           cel.style.color = idx >= TEXTO_CLARO_A_PARTIR ? '#FFFFFF' : '#102B4C';
           cel.textContent = x.texto;
         }
-        cel.setAttribute('aria-label', `${l.nome}, ${c.nome}: ${x.texto || 'sem leads'}`);
+        cel.setAttribute('aria-label', `${l.nome}, ${c.nome}: ${x.texto || x.vazio || 'sem leads'}`);
         if (x.dica) ligarDica(cel, () => x.dica);
         grade.appendChild(cel);
       }

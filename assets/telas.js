@@ -39,6 +39,8 @@
     clipe: '<path d="M16.5 7.5l-7 7a2 2 0 0 0 2.8 2.8l7.4-7.4a4 4 0 0 0-5.7-5.7L6.6 11.6a6 6 0 0 0 8.5 8.5l5.4-5.4"/>',
     play: '<path d="M8 5.5v13l10.5-6.5z"/>',
     relogio: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    trilha: '<circle cx="5" cy="18" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="6" r="2"/><path d="M6.6 16.6l3.8-3.2M13.6 10.6l3.8-3.2"/>',
+    mais: '<path d="M12 5v14M5 12h14"/>',
   };
   CRM.icone = (nome, tam) => `<svg class="icone" viewBox="0 0 24 24" width="${tam || 20}" height="${tam || 20}" aria-hidden="true" focusable="false">${ICONES[nome] || ''}</svg>`;
   const icone = CRM.icone;
@@ -113,7 +115,7 @@
     const tela = CRM.S.ui.tela;
     const aguardando = CRM.negociosDaUnidade(p, u).filter((n) => n.status === 'aberto' && CRM.S.mensagens[n.id] && CRM.aguardandoEquipe(n)).length;
     $('#trilho').innerHTML = `
-      <div class="marca"><span class="marca-mag">MAG</span><span class="marca-sub">Educacional</span></div>
+      <div class="marca"><span class="marca-mag"><span class="marca-cr">CR</span>MAG</span><span class="marca-sub">MAG Educacional</span></div>
       <div class="unidade-atual">
         ${p.unidades.length > 1
           ? `<label for="sel-unidade">Unidade</label><select id="sel-unidade" data-change="unidade">${p.unidades.map((x) => `<option value="${x}" ${x === u ? 'selected' : ''}>${esc(unidade(x).nome)}</option>`).join('')}</select>`
@@ -154,10 +156,20 @@
       </div>`;
   }
 
+  // "Colégio MAG funciona só no MAG Águas Claras." Lembra à equipe o que só existe na outra unidade.
+  function outrasFrentesHTML(u) {
+    const fora = D.FRENTES.filter((f) => !f.unidades.includes(u));
+    if (!fora.length) return '';
+    return `<p class="nota">${fora.map((f) => `${esc(f.nome)} funciona só no ${esc(juntarUnidades(f.unidades))}`).join('; ')}. A família interessada vai para lá por “Transferir de unidade”, no card.</p>`;
+  }
+  const juntarUnidades = (ids) => ids.map((id) => unidade(id).nome).join(' e no ');
+
   CRM.render = function () {
     const p = perfil();
     const permitidas = menu(p).map((m) => m[0]);
     if (!permitidas.includes(CRM.S.ui.tela)) CRM.S.ui.tela = permitidas[0];
+    // Cada unidade tem as suas frentes: ao trocar de unidade, a aba aberta precisa existir nela.
+    if (!D.ofereceFrente(unidadeAtiva(), CRM.S.ui.frente)) CRM.S.ui.frente = D.frentesDaUnidade(unidadeAtiva())[0].id;
     renderTrilho();
     renderTopo();
     const tela = CRM.telas[CRM.S.ui.tela]();
@@ -165,7 +177,7 @@
     principal.className = 'principal tela-' + CRM.S.ui.tela;
     principal.innerHTML = tela.html;
     if (tela.depois) tela.depois();
-    document.title = `${TITULOS[CRM.S.ui.tela]()[0]}: CRM MAG (protótipo)`;
+    document.title = `${TITULOS[CRM.S.ui.tela]()[0]}: CRMAG (protótipo)`;
   };
 
   /* =================== Funil =================== */
@@ -183,13 +195,15 @@
     const c = contato(n.contatoId);
     const f = frente(n.frente);
     const esfr = CRM.esfriando(n);
-    const aluno = `${CRM.alunoSerie(c)}${n.objetivo && n.objetivo !== 'Ensino regular' && !f.objetivos.every((o) => o.includes('Turbo') || o.includes('Programa')) ? ', objetivo ' + n.objetivo : ''}`;
+    const turmaPas = n.frente === 'pas' && CRM.trilha ? CRM.trilha.turmaPAS(c.serie) : null;
+    const aluno = `${CRM.alunoSerie(c)}${turmaPas ? ', ' + turmaPas : ''}${n.objetivo && n.objetivo !== 'Ensino regular' && !f.objetivos.every((o) => o.includes('Turbo') || o.includes('Programa')) ? ', objetivo ' + n.objetivo : ''}`;
     if (n.status === 'ganho') {
       return `<article class="cartao cartao-ganho" data-id="${n.id}" data-acao="abrir-negocio">
         <div class="cartao-topo"><button type="button" class="cartao-nome" data-acao="abrir-negocio" data-id="${n.id}">${esc(c.responsavel)}</button></div>
         <p class="cartao-aluno">${esc(aluno)}</p>
         <p class="cartao-ganho-info">Matrícula ${esc(CRM.rel(n.ganhoEm))}${n.motivoGanho ? `. ${esc(n.motivoGanho)}` : ''}</p>
         ${CRM.comp.seloDocumentosHTML(n) ? `<div class="selos">${CRM.comp.seloDocumentosHTML(n)}</div>` : ''}
+        ${CRM.trilha && CRM.comp.mostra('turmas') ? CRM.trilha.cardHTML(n) : ''}
       </article>`;
     }
     // Cada pessoa escolhe os campos do card (CRM.comp.mostra); o modo compacto deixa só o essencial.
@@ -206,6 +220,7 @@
       ${m('aluno') ? `<p class="cartao-aluno">${esc(aluno)}</p>` : ''}
       ${CRM.comp.fixadaCardHTML(n)}
       ${selos.trim() ? `<div class="selos">${selos}</div>` : ''}
+      ${CRM.trilha && m('turmas') ? CRM.trilha.cardHTML(n) : ''}
       ${CRM.comp.extrasCardHTML(n)}
       ${m('proximo') ? textoProximo(n) : ''}
     </article>`;
@@ -247,7 +262,7 @@
     const html = `
       <div class="funil-barra">
         <nav class="abas-frentes" aria-label="Frentes">
-          ${D.FRENTES.map((x) => {
+          ${D.frentesDaUnidade(u).map((x) => {
             const q = daUnidade.filter((n) => n.frente === x.id && n.status === 'aberto').length;
             return `<button type="button" class="aba" data-acao="frente" data-frente="${x.id}" ${x.id === f.id ? 'aria-current="true"' : ''}>${esc(x.nome)} <span class="aba-qtd">${q}</span></button>`;
           }).join('')}
@@ -259,7 +274,7 @@
         </div>
       </div>
       ${CRM.comp.barraVisoesHTML({ mostrando: abertos.length, total: abertosTodos.length })}
-      <p class="dica-funil">Arraste os cards entre as etapas, ou abra o card e use “Mover para”. ${f.lead === 'Candidato' ? 'Nesta frente, o lead se chama candidato.' : 'Nesta frente, o lead se chama família.'} A soma de cada coluna usa mensalidades de referência, valores de exemplo.</p>
+      <p class="dica-funil">Arraste os cards entre as etapas, ou abra o card e use “Mover para”. Nesta frente, o lead se chama ${esc(f.lead.toLowerCase())}. A soma de cada coluna usa mensalidades de referência, valores de exemplo que a MAG ainda vai confirmar.</p>
       <div class="quadro" id="quadro">
         <svg class="percurso" aria-hidden="true" focusable="false" height="36"></svg>
         <div class="quadro-colunas">${colunas}</div>
@@ -345,7 +360,7 @@
         <div>
           <p class="gaveta-contexto">${esc(f.nome)}, ${esc(unidade(n.unidade).nome)}</p>
           <h2 id="gaveta-titulo">${esc(c.responsavel)}</h2>
-          <p class="gaveta-aluno">${esc(f.lead === 'Candidato' ? 'Candidato' : (c.generoAluno === 'f' ? 'Aluna' : 'Aluno'))}: ${esc(CRM.alunoSerie(c))}</p>
+          <p class="gaveta-aluno">${esc(f.lead === 'Candidato' || f.lead === 'Estudante' ? f.lead : (c.generoAluno === 'f' ? 'Aluna' : 'Aluno'))}: ${esc(CRM.alunoSerie(c))}${f.id === 'pas' && CRM.trilha && CRM.trilha.turmaPAS(c.serie) ? `, turma MAG ${esc(CRM.trilha.turmaPAS(c.serie))}` : ''}</p>
         </div>
         <button type="button" class="btn-icone" data-acao="fechar-gaveta" aria-label="Fechar">${icone('fechar')}</button>
       </div>
@@ -384,6 +399,7 @@
         </section>` : ''}
 
         ${CRM.comp.documentosHTML(n)}
+        ${CRM.trilha ? CRM.trilha.caixaHTML(n) : ''}
 
         <section aria-labelledby="g-ia">
           <h3 id="g-ia">${icone('ia', 16)} Perfil preenchido pela IA</h3>
@@ -549,12 +565,13 @@
       dialogo({
         titulo: `Trocar ${c.responsavel} de frente`,
         aviso: 'A família continua a mesma jornada, com conversa e histórico. Não conta como perda.',
-        corpo: `<fieldset class="campo"><legend>Nova frente</legend>${D.FRENTES.filter((f) => f.id !== n.frente).map((f) => `<label class="opcao"><input type="radio" name="frente" value="${f.id}"> ${esc(f.nome)}</label>`).join('')}</fieldset>`,
+        corpo: `<fieldset class="campo"><legend>Nova frente no ${esc(unidade(n.unidade).nome)}</legend>${D.frentesDaUnidade(n.unidade).filter((f) => f.id !== n.frente).map((f) => `<label class="opcao"><input type="radio" name="frente" value="${f.id}"> ${esc(f.nome)}</label>`).join('')}</fieldset>
+          ${outrasFrentesHTML(n.unidade)}`,
         confirmar: 'Trocar de frente',
         aoConfirmar: (fd) => {
           const nova = fd.get('frente');
           if (!nova) return 'Escolha a nova frente.';
-          CRM.trocarFrente(n, nova);
+          if (CRM.trocarFrente(n, nova) === false) return 'Esta frente não funciona nesta unidade.';
           CRM.S.ui.frente = nova;
           depoisDeMudar(n, `${c.responsavel} agora está em ${frente(nova).nome}, na primeira etapa.`, true);
           return null;
@@ -566,16 +583,24 @@
       if (!n || n.status !== 'aberto') return;
       const c = contato(n.contatoId);
       const destinos = D.UNIDADES.filter((u) => u.id !== n.unidade);
+      // O protótipo tem duas unidades: o destino é a outra. A família pode mudar de frente na mesma passagem
+      // (quem está no Turbo da Asa Norte e quer o Colégio vai para Águas Claras já no Colégio).
+      const destino = destinos[0];
+      const mesmaFrente = D.ofereceFrente(destino.id, n.frente);
+      const frentesDestino = D.frentesDaUnidade(destino.id);
       dialogo({
         titulo: `Transferir ${c.responsavel} de unidade`,
         aviso: 'Função a desenvolver. No protótipo, serve para validar o fluxo: a transferência fica no registro de auditoria e a unidade de origem deixa de ver a família.',
         corpo: `<label class="campo">Unidade de destino<select name="destino">${destinos.map((u) => `<option value="${u.id}">${esc(u.nome)}</option>`).join('')}</select></label>
-          <label class="campo">Motivo<select name="motivo"><option>A família mudou de bairro</option><option>A família prefere a outra unidade</option><option>A turma só existe na outra unidade</option></select></label>
+          <label class="campo">Frente no ${esc(destino.nome)}<select name="frente-destino">${frentesDestino.map((f) => `<option value="${f.id}" ${f.id === n.frente ? 'selected' : ''}>${esc(f.nome)}</option>`).join('')}</select></label>
+          <p class="nota">${mesmaFrente ? `Mantém ${esc(frente(n.frente).nome)} e a etapa atual. Se mudar a frente, a família entra na primeira etapa dela, sem contar como perda.` : `${esc(frente(n.frente).nome)} não funciona no ${esc(destino.nome)}. A família entra na primeira etapa da frente escolhida, sem contar como perda.`}</p>
+          <label class="campo">Motivo<select name="motivo"><option>A família mudou de bairro</option><option>A família prefere a outra unidade</option><option>A frente ou a turma procurada só existe na outra unidade</option></select></label>
           ${CRM.comp.passagemHTML(n)}`,
         confirmar: 'Transferir com o resumo',
         aoConfirmar: (fd) => {
           CRM.comp.salvarPassagem(n, fd.get('destino'));
           CRM.transferirUnidade(n, fd.get('destino'), fd.get('motivo'));
+          if (fd.get('frente-destino') !== n.frente) CRM.trocarFrente(n, fd.get('frente-destino'));
           $('#gaveta').close();
           CRM.render();
           avisar(`${c.responsavel} foi para o ${unidade(fd.get('destino')).nome}, com o resumo da IA fixado no card. A gerência de lá distribui o atendimento.`);
@@ -588,10 +613,10 @@
       dialogo({
         titulo: 'Novo contato',
         aviso: `Entra no ${esc(unidade(u).nome)}, sua unidade. Origem e data são registradas sozinhas, e a IA completa o perfil pela conversa.`,
-        corpo: `<div class="campos-grade">
+        corpo: `${outrasFrentesHTML(u)}<div class="campos-grade">
           <label class="campo">Nome do responsável<input name="nome" required autocomplete="off"></label>
           <label class="campo">WhatsApp<input name="telefone" inputmode="tel" placeholder="(61) 90000-0000" required autocomplete="off"></label>
-          <label class="campo">Frente de interesse<select name="frente">${D.FRENTES.map((f) => `<option value="${f.id}" ${f.id === CRM.S.ui.frente ? 'selected' : ''}>${esc(f.nome)}</option>`).join('')}</select></label>
+          <label class="campo">Frente de interesse<select name="frente">${D.frentesDaUnidade(u).map((f) => `<option value="${f.id}" ${f.id === CRM.S.ui.frente ? 'selected' : ''}>${esc(f.nome)}</option>`).join('')}</select></label>
           <label class="campo">Série do aluno (opcional)<input name="serie" placeholder="Ex.: 5º ano" autocomplete="off"></label>
         </div>`,
         confirmar: 'Cadastrar',
@@ -602,6 +627,7 @@
           if (nome.length < 3) return 'Informe o nome do responsável.';
           if (digitos.length < 10 || digitos.length > 11) return 'Informe o WhatsApp com DDD, por exemplo (61) 90000-0000.';
           const r = CRM.novoContato({ nome, telefone: tel, frente: fd.get('frente'), serie: (fd.get('serie') || '').trim() });
+          if (r.erro === 'frente') return `Esta frente não funciona no ${unidade(u).nome}.`;
           if (r.erro === 'duplicado') return `Este número já está no ${unidade(u).nome}, em nome de ${r.contato.responsavel}. Procure em Contatos.`;
           CRM.S.ui.frente = fd.get('frente');
           CRM.render();
@@ -687,7 +713,7 @@
       : sug ? `<div class="assistencia" aria-labelledby="sug-t">
           <p class="assistencia-titulo" id="sug-t">${icone('ia', 16)} Sugestão da IA <span>revise antes de enviar${sug.fonte ? `. Base usada: ${esc(sug.fonte)}` : ''}</span></p>
           ${alerta}
-          ${sug.reserva ? `<div class="reserva-ia" role="note">${icone('agenda', 18)}<p><strong>Vaga na agenda da unidade:</strong> ${esc(CRM.agenda.quandoTexto(sug.reserva.inicio))}, ${esc(CRM.agenda.TIPOS[sug.reserva.tipo].nome.toLowerCase())} (${sug.reserva.livres === 1 ? 'última vaga' : sug.reserva.livres + ' vagas livres'}). Ao enviar, a reserva entra na Agenda, o card avança e o lembrete da véspera fica programado.</p></div>` : ''}
+          ${sug.reserva ? `<div class="reserva-ia" role="note">${icone('agenda', 18)}<p><strong>Vaga na agenda da unidade:</strong> ${esc(CRM.agenda.quandoTexto(sug.reserva.inicio))}, ${esc(CRM.agenda.TIPOS[sug.reserva.tipo].nome.replace(/^\p{Lu}/u, (c) => c.toLowerCase()))} (${sug.reserva.livres === 1 ? 'última vaga' : sug.reserva.livres + ' vagas livres'}). Ao enviar, a reserva entra na Agenda, o card avança e o lembrete da véspera fica programado.</p></div>` : ''}
           <ol class="rascunho">${sug.bolhas.map((b, i) => `<li><label class="visualmente-oculto" for="bolha-${i}">Mensagem ${i + 1} de ${sug.bolhas.length}</label><textarea id="bolha-${i}" rows="2" data-input="bolha" data-i="${i}">${esc(b)}</textarea></li>`).join('')}</ol>
           <div class="acoes-linha">
             <button type="button" class="btn-primario" data-acao="enviar-sugestao">${sug.reserva ? 'Enviar e reservar' : 'Enviar ' + (sug.bolhas.length === 1 ? 'mensagem' : sug.bolhas.length + ' mensagens')}</button>
@@ -988,7 +1014,7 @@
     },
   };
 
-  // Telas em outros arquivos (Agenda, Meu dia, IA, Pergunte ao CRM) registram aqui as suas ações.
+  // Telas em outros arquivos (Agenda, Meu dia, IA, Pergunte ao CRMAG) registram aqui as suas ações.
   const extras = CRM.extras || {};
   Object.assign(acoes, extras.acoes);
   Object.assign(mudancas, extras.mudancas);

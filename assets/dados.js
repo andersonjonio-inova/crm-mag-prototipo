@@ -1,5 +1,5 @@
 /*
- * Protótipo CRM MAG: dados fictícios.
+ * Protótipo CRMAG: dados fictícios.
  * Tudo aqui é inventado e gerado de forma determinística (mesma semente, mesmos números).
  * Nenhum nome, telefone ou conversa pertence a pessoa real.
  */
@@ -92,10 +92,13 @@
   /* ---------- Frentes (um funil por frente) ---------- */
   // Etapas e motivos são proposta para validar na descoberta com cada frente.
   // janelaH = janela de "esfriando" da etapa, em horas (crm_stages.expected_duration_hours).
+  // unidades = onde a frente funciona, confirmado pela MAG em 08/12/2026: o Colégio só em Águas Claras,
+  // o Curso Seleção (carreiras militares) só na Asa Norte, e as outras frentes nas duas.
+  // objetivosDa(serie), quando existe, limita o objetivo ao que faz sentido para a série.
 
   const FRENTES = [
     {
-      id: 'prepcm', nome: 'Prep. Colégios Militares', curto: 'Colégios Militares',
+      id: 'prepcm', nome: 'Prep. Colégios Militares', curto: 'Colégios Militares', unidades: ['an', 'ac'],
       lead: 'Candidato', leadPlural: 'Candidatos', ganho: 'Matrícula',
       etapas: [
         { nome: 'Primeiro contato', janelaH: 48, proximo: 'Convidar para a Prova de Bolsas' },
@@ -109,7 +112,7 @@
       series: ['4º ano', '5º ano', '5º ano', '9º ano'], objetivos: ['CMB', 'CMT', 'CMDP II'],
     },
     {
-      id: 'colegio', nome: 'Colégio MAG', curto: 'Colégio',
+      id: 'colegio', nome: 'Colégio MAG', curto: 'Colégio', unidades: ['ac'],
       lead: 'Família', leadPlural: 'Famílias', ganho: 'Matrícula',
       etapas: [
         { nome: 'Primeiro contato', janelaH: 48, proximo: 'Entender a série e a escola atual' },
@@ -123,7 +126,7 @@
       series: ['2º ano', '4º ano', '6º ano', '7º ano', '8º ano', '9º ano', '1ª série EM'], objetivos: ['Ensino regular'],
     },
     {
-      id: 'turbo', nome: 'Método Turbo', curto: 'Turbo',
+      id: 'turbo', nome: 'Método Turbo', curto: 'Turbo', unidades: ['an', 'ac'],
       lead: 'Família', leadPlural: 'Famílias', ganho: 'Matrícula',
       etapas: [
         { nome: 'Primeiro contato', janelaH: 48, proximo: 'Agendar a aula experimental' },
@@ -134,10 +137,13 @@
       ],
       perdas: ['Sem retorno', 'Valor acima do orçamento', 'Horário incompatível', 'Escolheu outro reforço', 'Aluno sem interesse'],
       medias: [1, 3, 1.5, 4], avanco: [0.8, 0.72, 0.82, 0.6],
-      series: ['3º ano', '4º ano', '5º ano', '9º ano'], objetivos: ['3º Turbo', '4º Turbo', '5º Turbo', '9º Turbo'],
+      // Do 6º ao 8º ano a família já mira o 9º Turbo; até lá, a trilha indica a Turma de Aceleração.
+      series: ['3º ano', '4º ano', '5º ano', '5º ano', '6º ano', '7º ano', '8º ano', '9º ano', '9º ano'], objetivos: ['3º Turbo', '4º Turbo', '5º Turbo', '9º Turbo'],
+      objetivosDa: (serie) => { const ano = parseInt(serie, 10); return [`${ano >= 6 && ano <= 8 ? 9 : ano}º Turbo`]; },
     },
     {
-      id: 'carreiras', nome: 'Prep. Carreiras Militares', curto: 'Carreiras Militares',
+      // Curso Seleção: marca própria do grupo para escolas e academias militares.
+      id: 'carreiras', nome: 'Carreiras Militares (Curso Seleção)', curto: 'Curso Seleção', unidades: ['an'],
       lead: 'Candidato', leadPlural: 'Candidatos', ganho: 'Matrícula',
       etapas: [
         { nome: 'Primeiro contato', janelaH: 48, proximo: 'Agendar o diagnóstico' },
@@ -148,22 +154,31 @@
       ],
       perdas: ['Sem retorno', 'Valor acima do orçamento', 'Escolheu outro preparatório', 'Horário incompatível', 'Desistiu do concurso'],
       medias: [1.2, 3, 2.5, 5], avanco: [0.7, 0.65, 0.7, 0.45],
-      series: ['2ª série EM', '3ª série EM', 'Ensino Médio concluído'], objetivos: ['EsPCEx', 'EEAR', 'EsSA', 'AFA'],
+      series: ['9º ano', '1ª série EM', '2ª série EM', '3ª série EM', '3ª série EM', 'Ensino Médio concluído'],
+      objetivos: ['EPCAr', 'Colégio Naval', 'EsPCEx', 'AFA', 'Escola Naval', 'EFOMM'],
+      objetivosDa: (serie) => (/9º ano|1ª série/.test(serie) ? ['EPCAr', 'Colégio Naval'] : ['EsPCEx', 'AFA', 'Escola Naval', 'EFOMM']),
     },
     {
-      id: 'selecao', nome: 'Seleção Educacional', curto: 'Seleção',
-      lead: 'Família', leadPlural: 'Famílias', ganho: 'Matrícula',
+      // MAG PAS 1, 2 e 3: aprofunda os conteúdos de cada série do Ensino Médio para o PAS/UnB.
+      // A turma vem da série; o objetivo é o curso pretendido na UnB.
+      id: 'pas', nome: 'MAG PAS', curto: 'PAS', unidades: ['an', 'ac'],
+      lead: 'Estudante', leadPlural: 'Estudantes', ganho: 'Matrícula',
       etapas: [
-        { nome: 'Primeiro contato', janelaH: 48, proximo: 'Agendar conversa com a coordenação' },
-        { nome: 'Conversa com a coordenação', janelaH: 96, proximo: 'Enviar a proposta' },
-        { nome: 'Proposta enviada', janelaH: 96, proximo: 'Retomar a proposta' },
+        { nome: 'Primeiro contato', janelaH: 48, proximo: 'Entender a série e o curso pretendido' },
+        { nome: 'Aula experimental agendada', janelaH: 96, proximo: 'Confirmar a aula experimental' },
+        { nome: 'Aula experimental feita', janelaH: 72, proximo: 'Conversar sobre a aula e o plano da série' },
+        { nome: 'Proposta enviada', janelaH: 96, proximo: 'Retomar a proposta com a família' },
         { nome: 'Matrícula', ganho: true },
       ],
-      perdas: ['Sem retorno', 'Valor acima do orçamento', 'Escolheu outro curso', 'Horário incompatível'],
-      medias: [1.2, 4, 5], avanco: [0.65, 0.6, 0.5],
-      series: ['5º ano', '9º ano', '3ª série EM'], objetivos: ['Programa Seleção'],
+      perdas: ['Sem retorno', 'Valor acima do orçamento', 'Horário incompatível', 'Escolheu outro cursinho', 'Vai se preparar só para o ENEM'],
+      medias: [1, 3, 1.5, 4], avanco: [0.76, 0.72, 0.8, 0.55],
+      series: ['1ª série EM', '2ª série EM', '3ª série EM'],
+      objetivos: ['Medicina (UnB)', 'Direito (UnB)', 'Engenharia (UnB)', 'Relações Internacionais (UnB)', 'Psicologia (UnB)', 'Arquitetura (UnB)'],
     },
   ];
+
+  const frentesDaUnidade = (u) => FRENTES.filter((f) => f.unidades.includes(u));
+  const ofereceFrente = (u, fid) => FRENTES.some((f) => f.id === fid && f.unidades.includes(u));
 
   const ORIGENS = ['Formulário Prova de Bolsas', 'WhatsApp direto', 'Anúncio Instagram', 'Anúncio Google', 'Indicação', 'Site'];
   const PESO_ORIGEM = {
@@ -171,7 +186,7 @@
     colegio: [['Formulário Prova de Bolsas', 0.5], ['WhatsApp direto', 3], ['Anúncio Instagram', 1.5], ['Anúncio Google', 2], ['Indicação', 3], ['Site', 1.5]],
     turbo: [['Formulário Prova de Bolsas', 2], ['WhatsApp direto', 2.5], ['Anúncio Instagram', 3], ['Anúncio Google', 1], ['Indicação', 2], ['Site', 1]],
     carreiras: [['Formulário Prova de Bolsas', 0.5], ['WhatsApp direto', 2], ['Anúncio Instagram', 2.5], ['Anúncio Google', 3], ['Indicação', 1.5], ['Site', 1.5]],
-    selecao: [['Formulário Prova de Bolsas', 1], ['WhatsApp direto', 2], ['Anúncio Instagram', 1.5], ['Anúncio Google', 1.5], ['Indicação', 2.5], ['Site', 1]],
+    pas: [['Formulário Prova de Bolsas', 0.2], ['WhatsApp direto', 2.5], ['Anúncio Instagram', 3], ['Anúncio Google', 2], ['Indicação', 2.5], ['Site', 1.5]],
   };
   // Algumas origens convertem melhor; o efeito é pequeno e fictício.
   const BONUS_ORIGEM = { 'Indicação': 1.12, 'Formulário Prova de Bolsas': 1.06, 'WhatsApp direto': 1, 'Site': 0.97, 'Anúncio Google': 0.93, 'Anúncio Instagram': 0.88 };
@@ -196,9 +211,15 @@
   /* ---------- Base de conhecimento de demonstração ---------- */
   // A base real é montada na descoberta, com a coordenação de cada frente.
   const BASE_CONHECIMENTO = [
-    { titulo: 'Prova de Bolsas 2027', texto: 'Bolsa de até 50% nas parcelas dos cursos participantes em 2027, conforme o resultado na prova. Não vale para matrícula e material. Inscrição de R$ 50. Regras completas no edital.' },
+    { titulo: 'Prova de Bolsas 2027', texto: 'Bolsa de até 50% nas parcelas do 3º, 4º, 5º e 9º Turbo em 2027, conforme o resultado na prova. Não vale para Turma Fênix, Aceleração, Reforço, MAG PAS nem Curso Seleção. Não vale para matrícula e material. Inscrição de R$ 50. Regras completas no edital.' },
+    { titulo: 'Turma Fênix', texto: '5º ano. Matemática, Língua Portuguesa e Produção Textual para o 6º ano dos colégios militares. Terça, quarta e quinta, das 8h às 11h30 ou das 14h às 17h30, no MAG Asa Norte. Outra opção ao 5º Turbo.' },
+    { titulo: 'Turma de Aceleração', texto: '6º ao 8º ano. Português e Matemática em turmas reduzidas. Segunda e sexta ou quarta e sexta, das 14h às 17h30, no MAG Asa Norte.' },
+    { titulo: 'Reforço e aulas particulares', texto: 'Português, Matemática, Inglês, Biologia, Química e Física, do Fundamental ao Médio. Pacotes a partir de 2 horas/aula.' },
+    { titulo: 'MAG PAS', texto: 'PAS 1, 2 e 3 aprofundam os conteúdos da 1ª, 2ª e 3ª série do Ensino Médio para cada etapa do PAS/UnB. O PAS 3 também prepara para vestibular e ENEM.' },
+    { titulo: 'Curso Seleção', texto: 'Preparatório para escolas e academias militares: EPCAr e Colégio Naval; EsPCEx, AFA, Escola Naval e EFOMM. Marca própria do grupo, só no MAG Asa Norte. A Prova de Bolsas do MAG não vale para o Curso Seleção.' },
+    { titulo: 'Onde funciona cada frente', texto: 'Colégio MAG: só em Águas Claras. Turma Fênix, Turma de Aceleração e Curso Seleção: só na Asa Norte. Método Turbo, Prep. Colégios Militares, Reforço e MAG PAS: nas duas unidades.' },
     { titulo: 'O que a IA não decide', texto: 'Percentual de bolsa, desconto, vaga garantida e condição de pagamento. Esses pedidos vão para a gerente da unidade.' },
-    { titulo: 'Visitas à unidade', texto: 'Exemplo de demonstração: quinta às 15h e sábado às 10h. Os horários reais vêm da agenda da unidade.' },
+    { titulo: 'Visitas à unidade', texto: 'Colégio MAG, em Águas Claras. Exemplo de demonstração: quinta às 15h e sábado às 10h. Os horários reais vêm da agenda da unidade.' },
     { titulo: 'Turnos', texto: 'Exemplo de demonstração: turmas de manhã e de tarde, conforme a frente e a série.' },
   ];
 
@@ -206,6 +227,10 @@
 
   function telefoneFicticio(n) {
     return '(61) 90000-' + String(1000 + (n % 9000)).padStart(4, '0');
+  }
+  // Os estudantes do MAG PAS usam outra faixa, para não repetir número das outras frentes.
+  function telefonePAS(n) {
+    return '(61) 90001-' + String(1000 + (n % 9000)).padStart(4, '0');
   }
 
   function gerar(agoraMs) {
@@ -216,93 +241,110 @@
     let seq = 0;
 
     const ritmoBase = { an: 2.4, ac: 2.0 };
-    const pesoFrente = [['prepcm', 3.2], ['colegio', 2.2], ['turbo', 2.2], ['carreiras', 1.4], ['selecao', 1]];
+    // Cada unidade só gera leads das frentes que oferece.
+    const pesoFrente = {
+      an: [['prepcm', 3.2], ['turbo', 2.6], ['carreiras', 2.2]],
+      ac: [['prepcm', 3.2], ['colegio', 3], ['turbo', 2.2]],
+    };
     const ritmoDono = {};
     Object.values(EQUIPE).flat().forEach((nome, i) => { ritmoDono[nome] = 0.75 + ((i * 37) % 10) / 16; });
+
+    // Cria um negócio de exemplo.
+    function criar(r, u, diasAtras, frenteFixa) {
+      seq++;
+      const criadoEm = agora - diasAtras * DIA - Math.floor(r() * 10 * HORA) - 8 * HORA;
+      if (criadoEm > agora - 20 * 60e3) return;
+      const frenteId = frenteFixa || escolherPeso(r, pesoFrente[u.id]);
+      const frente = FRENTES.find((f) => f.id === frenteId);
+      const origem = escolherPeso(r, PESO_ORIGEM[frente.id]);
+      const dono = escolher(r, EQUIPE[u.id]);
+      const [nomeResp, generoResp] = escolher(r, NOMES_RESP);
+      const [nomeAluno, generoAluno] = escolher(r, NOMES_ALUNO);
+      const serie = escolher(r, frente.series);
+      const objetivo = escolher(r, frente.objetivosDa ? frente.objetivosDa(serie) : frente.objetivos);
+      const contatoId = 'ct' + seq;
+      const consent = r() < 0.03 ? 'descadastrado' : r() < CONSENTIMENTO_ORIGEM[origem] ? 'sim' : 'nao';
+      contatos.push({
+        id: contatoId, unidade: u.id, responsavel: nomeResp + ' ' + escolher(r, SOBRENOMES), generoResp,
+        telefone: (frenteFixa ? telefonePAS : telefoneFicticio)(seq * 7 + (u.id === 'an' ? 0 : 4500)), aluno: nomeAluno, generoAluno, serie,
+        consentimento: consent, origem, criadoEm,
+      });
+
+      // Simula o percurso no funil.
+      const historico = [{ etapa: 0, em: criadoEm }];
+      let t = criadoEm;
+      let status = 'aberto';
+      let etapa = 0;
+      let fimEm = null;
+      let motivoPerda = null;
+      const ultimaEtapaAberta = frente.etapas.length - 2;
+      for (let k = 0; k <= ultimaEtapaAberta; k++) {
+        let media = frente.medias[k];
+        let pAvanco = frente.avanco[k] * BONUS_ORIGEM[origem];
+        if (u.id === 'ac' && k === ultimaEtapaAberta) { media *= 1.8; pAvanco *= 0.9; }
+        if (u.id === 'an' && k === 1) { media *= 0.85; }
+        const duracao = exponencial(r, media) * DIA + HORA;
+        const limiteParado = (frente.etapas[k].janelaH * 3) * HORA;
+        if (t + duracao > agora) {
+          etapa = k;
+          if (agora - t > limiteParado) {
+            status = 'perdido';
+            fimEm = t + limiteParado;
+            motivoPerda = frente.perdas[0];
+          }
+          break;
+        }
+        t += duracao;
+        if (r() < Math.min(pAvanco, 0.95)) {
+          etapa = k + 1;
+          historico.push({ etapa: k + 1, em: t });
+          if (k + 1 === frente.etapas.length - 1) { status = 'ganho'; fimEm = t; break; }
+        } else {
+          etapa = k;
+          status = 'perdido';
+          fimEm = t;
+          const pesos = frente.perdas.map((m, idx) => [m, idx === 0 ? (k === 0 ? 3 : 1.8) : (m === 'Não fez a prova' ? (k === 1 ? 3 : 0.01) : 1.4 - idx * 0.12)]);
+          motivoPerda = escolherPeso(r, pesos);
+          break;
+        }
+      }
+
+      const etapaDesde = historico[historico.length - 1].em;
+      const parado = (agora - etapaDesde) / HORA;
+      const janela = frente.etapas[etapa].janelaH || 999;
+      let chance = 'media';
+      if (status === 'aberto') {
+        const score = etapa / (frente.etapas.length - 1) + (parado > janela ? -0.35 : 0.1) + (r() - 0.5) * 0.4;
+        chance = score > 0.55 ? 'alta' : score < 0.15 ? 'baixa' : 'media';
+      }
+      const primeiraRespostaMin = Math.max(1, Math.round(Math.exp(Math.log(u.id === 'an' ? 6 : 14) + (r() - 0.5) * 1.6) * ritmoDono[dono]));
+
+      negocios.push({
+        id: 'ng' + seq, unidade: u.id, frente: frente.id, etapa, status, criadoEm, etapaDesde, historico,
+        ganhoEm: status === 'ganho' ? fimEm : null, perdidoEm: status === 'perdido' ? fimEm : null,
+        motivoPerda, motivoGanho: status === 'ganho' ? escolher(r, frenteFixa ? MOTIVOS_GANHO.filter((m) => !/Prova de Bolsas/.test(m)) : MOTIVOS_GANHO) : null,
+        dono, origem, contatoId, chance, objetivo, primeiraRespostaMin,
+        proximo: status === 'aberto' ? { texto: frente.etapas[etapa].proximo, em: etapaDesde + janela * HORA } : null,
+        followup: status === 'aberto' ? { em: Math.max(agora + 2 * HORA, etapaDesde + janela * HORA), pausado: false } : null,
+        aguardandoAprovacao: false, perfilIA: null, notas: [], eventos: [],
+      });
+    }
 
     for (let diasAtras = 180; diasAtras >= 0; diasAtras--) {
       const estacao = diasAtras < 45 ? 1.9 : diasAtras < 90 ? 1.2 : 0.9;
       for (const u of UNIDADES) {
         const qtd = poisson(r, ritmoBase[u.id] * estacao);
-        for (let i = 0; i < qtd; i++) {
-          seq++;
-          const criadoEm = agora - diasAtras * DIA - Math.floor(r() * 10 * HORA) - 8 * HORA;
-          if (criadoEm > agora - 20 * 60e3) continue;
-          const frenteId = escolherPeso(r, pesoFrente);
-          const frente = FRENTES.find((f) => f.id === frenteId);
-          const origem = escolherPeso(r, PESO_ORIGEM[frente.id]);
-          const dono = escolher(r, EQUIPE[u.id]);
-          const [nomeResp, generoResp] = escolher(r, NOMES_RESP);
-          const [nomeAluno, generoAluno] = escolher(r, NOMES_ALUNO);
-          const serie = escolher(r, frente.series);
-          const objetivo = escolher(r, frente.objetivos);
-          const contatoId = 'ct' + seq;
-          const consent = r() < 0.03 ? 'descadastrado' : r() < CONSENTIMENTO_ORIGEM[origem] ? 'sim' : 'nao';
-          contatos.push({
-            id: contatoId, unidade: u.id, responsavel: nomeResp + ' ' + escolher(r, SOBRENOMES), generoResp,
-            telefone: telefoneFicticio(seq * 7 + (u.id === 'an' ? 0 : 4500)), aluno: nomeAluno, generoAluno, serie,
-            consentimento: consent, origem, criadoEm,
-          });
+        for (let i = 0; i < qtd; i++) criar(r, u, diasAtras);
+      }
+    }
 
-          // Simula o percurso no funil.
-          const historico = [{ etapa: 0, em: criadoEm }];
-          let t = criadoEm;
-          let status = 'aberto';
-          let etapa = 0;
-          let fimEm = null;
-          let motivoPerda = null;
-          const ultimaEtapaAberta = frente.etapas.length - 2;
-          for (let k = 0; k <= ultimaEtapaAberta; k++) {
-            let media = frente.medias[k];
-            let pAvanco = frente.avanco[k] * BONUS_ORIGEM[origem];
-            if (u.id === 'ac' && k === ultimaEtapaAberta) { media *= 1.8; pAvanco *= 0.9; }
-            if (u.id === 'an' && k === 1) { media *= 0.85; }
-            const duracao = exponencial(r, media) * DIA + HORA;
-            const limiteParado = (frente.etapas[k].janelaH * 3) * HORA;
-            if (t + duracao > agora) {
-              etapa = k;
-              if (agora - t > limiteParado) {
-                status = 'perdido';
-                fimEm = t + limiteParado;
-                motivoPerda = frente.perdas[0];
-              }
-              break;
-            }
-            t += duracao;
-            if (r() < Math.min(pAvanco, 0.95)) {
-              etapa = k + 1;
-              historico.push({ etapa: k + 1, em: t });
-              if (k + 1 === frente.etapas.length - 1) { status = 'ganho'; fimEm = t; break; }
-            } else {
-              etapa = k;
-              status = 'perdido';
-              fimEm = t;
-              const pesos = frente.perdas.map((m, idx) => [m, idx === 0 ? (k === 0 ? 3 : 1.8) : (m === 'Não fez a prova' ? (k === 1 ? 3 : 0.01) : 1.4 - idx * 0.12)]);
-              motivoPerda = escolherPeso(r, pesos);
-              break;
-            }
-          }
-
-          const etapaDesde = historico[historico.length - 1].em;
-          const parado = (agora - etapaDesde) / HORA;
-          const janela = frente.etapas[etapa].janelaH || 999;
-          let chance = 'media';
-          if (status === 'aberto') {
-            const score = etapa / (frente.etapas.length - 1) + (parado > janela ? -0.35 : 0.1) + (r() - 0.5) * 0.4;
-            chance = score > 0.55 ? 'alta' : score < 0.15 ? 'baixa' : 'media';
-          }
-          const primeiraRespostaMin = Math.max(1, Math.round(Math.exp(Math.log(u.id === 'an' ? 6 : 14) + (r() - 0.5) * 1.6) * ritmoDono[dono]));
-
-          negocios.push({
-            id: 'ng' + seq, unidade: u.id, frente: frente.id, etapa, status, criadoEm, etapaDesde, historico,
-            ganhoEm: status === 'ganho' ? fimEm : null, perdidoEm: status === 'perdido' ? fimEm : null,
-            motivoPerda, motivoGanho: status === 'ganho' ? escolher(r, MOTIVOS_GANHO) : null,
-            dono, origem, contatoId, chance, objetivo, primeiraRespostaMin,
-            proximo: status === 'aberto' ? { texto: frente.etapas[etapa].proximo, em: etapaDesde + janela * HORA } : null,
-            followup: status === 'aberto' ? { em: Math.max(agora + 2 * HORA, etapaDesde + janela * HORA), pausado: false } : null,
-            aguardandoAprovacao: false, perfilIA: null, notas: [], eventos: [],
-          });
-        }
+    // MAG PAS: frente acrescentada depois, com sorteio próprio para não mudar os dados das outras frentes.
+    const r2 = semente(20261208);
+    for (let diasAtras = 180; diasAtras >= 0; diasAtras--) {
+      const estacao = diasAtras < 45 ? 1.9 : diasAtras < 90 ? 1.2 : 0.9;
+      for (const u of UNIDADES) {
+        const qtd = poisson(r2, ritmoBase[u.id] * estacao * 0.16);
+        for (let i = 0; i < qtd; i++) criar(r2, u, diasAtras, 'pas');
       }
     }
 
@@ -311,7 +353,7 @@
     destaque.negocios.forEach((n) => negocios.push(n));
 
     return {
-      versao: 2,
+      versao: 4,
       base: agora,
       negocios,
       contatos,
@@ -358,7 +400,7 @@
         proximo: { texto: def.proximo, em: def.proximoEm != null ? agora + def.proximoEm * HORA : h(def.etapaH) + janela * HORA },
         followup: { em: def.followupEm != null ? agora + def.followupEm * HORA : h(def.etapaH) + janela * HORA, pausado: false },
         aguardandoAprovacao: false, perfilIA: def.perfilIA, notas: def.notas || [], eventos: [], destaque: true,
-        perfilEditado: def.perfilEditado || null, documentos: def.documentos || null,
+        perfilEditado: def.perfilEditado || null, documentos: def.documentos || null, turmas: def.turmas || null,
       });
       mensagens[def.id] = def.conversa.map(([horas, de, texto, extra]) => Object.assign({ em: h(horas), de, texto }, extra || {}));
       roteiroFamilia[def.id] = def.proximasFamilia || [];
@@ -382,22 +424,22 @@
     });
 
     caso({
-      id: 'd-roberto', unidade: 'an', frente: 'colegio', etapa: 1, dono: 'Ana Ribeiro', origem: 'Indicação', chance: 'media',
-      resp: 'Roberto Nunes', gResp: 'm', tel: '(61) 90000-1102', aluno: 'Sofia', gAluno: 'f', serie: '8º ano', objetivo: 'Ensino regular',
-      criadoH: 98, etapaH: 70, resposta: 7, proximo: 'Confirmar a visita na véspera', proximoEm: 30,
-      perfilIA: [['Aluna', 'Sofia, 8º ano'], ['Interesse', 'Colégio MAG em 2027, no 9º ano'], ['Escola atual', 'Particular, em Sobradinho'], ['Motivo da troca', 'Quer mais preparação para o Ensino Médio'], ['Visita', 'Quinta, às 15h']],
+      id: 'd-roberto', unidade: 'an', frente: 'turbo', etapa: 1, dono: 'Ana Ribeiro', origem: 'Indicação', chance: 'media',
+      resp: 'Roberto Nunes', gResp: 'm', tel: '(61) 90000-1102', aluno: 'Sofia', gAluno: 'f', serie: '8º ano', objetivo: '9º Turbo',
+      criadoH: 98, etapaH: 70, resposta: 7, proximo: 'Confirmar a aula experimental', proximoEm: 30,
+      perfilIA: [['Aluna', 'Sofia, 8º ano'], ['Interesse', '9º Turbo em 2027'], ['Escola atual', 'Particular, em Sobradinho'], ['Motivo', 'Quer mais preparação para o Ensino Médio'], ['Aula experimental', 'Quarta, às 14h']],
       // Corrigido pela Ana depois de uma ligação: a IA não mexe mais neste campo.
       perfilEditado: { 'Escola atual': { v: 'Particular, em Sobradinho (Colégio Ipê)', por: 'Ana Ribeiro', em: h(96) } },
-      notas: [{ texto: 'O irmão da Sofia, Tiago, já estuda no 1º ano do Ensino Médio na unidade.', por: 'Ana Ribeiro', em: h(97.5), fixada: true }],
+      notas: [{ texto: 'O irmão da Sofia, Tiago, já estuda na unidade: faz o MAG PAS 1.', por: 'Ana Ribeiro', em: h(97.5), fixada: true }],
       conversa: [
-        [98, 'familia', 'Boa tarde! Uma amiga indicou o Colégio MAG. A Sofia está no 8º ano e queremos mais preparação para o Ensino Médio. Vocês têm vaga para o 9º ano em 2027?'],
-        [97.8, 'equipe', 'Boa tarde, Roberto! Que bom que veio por indicação. Temos turmas de 9º ano, sim.', { por: 'Ana Ribeiro' }],
-        [97.8, 'equipe', 'Que tal conhecer a unidade? Tenho quinta às 15h ou sábado às 10h.', { por: 'Ana Ribeiro', ia: true }],
-        [70.2, 'familia', 'Quinta às 15h fica ótimo.'],
-        [70, 'sistema', 'Visita agendada para quinta, às 15h.'],
+        [98, 'familia', 'Boa tarde! Uma amiga indicou o MAG. A Sofia está no 8º ano e queremos mais preparação para o Ensino Médio. Vocês têm vaga no 9º Turbo em 2027?'],
+        [97.8, 'equipe', 'Boa tarde, Roberto! Que bom que veio por indicação. Temos turmas do 9º Turbo em 2027, sim.', { por: 'Ana Ribeiro' }],
+        [97.8, 'equipe', 'Que tal uma aula experimental para a Sofia? Tenho quarta às 14h ou sábado às 9h.', { por: 'Ana Ribeiro', ia: true }],
+        [70.2, 'familia', 'Quarta às 14h fica ótimo.'],
+        [70, 'sistema', 'Aula experimental agendada para quarta, às 14h.'],
         [3, 'familia', 'Vocês têm transporte escolar ou alguma parceria com van?'],
       ],
-      proximasFamilia: ['Certo, obrigado. Até quinta!'],
+      proximasFamilia: ['Certo, obrigado. Até quarta!'],
     });
 
     caso({
@@ -465,6 +507,8 @@
       perfilIA: [['Aluno', 'Miguel, 2º ano'], ['Interesse', 'Colégio MAG em 2027'], ['Objeção', 'Valor da mensalidade'], ['Situação', 'Proposta sem resposta há 5 dias']],
       perfilEditado: { 'Objeção': { v: 'Valor da mensalidade (falou na visita)', por: 'Bruno Lima', em: h(142) } },
       documentos: [true, true, false, true, false],
+      // Reforço combinado na visita: o Miguel ainda está consolidando a leitura.
+      turmas: [{ id: 'reforco', status: 'interesse', por: 'Bruno Lima', ia: false, em: h(141), disciplinas: ['Português'] }],
       conversa: [
         [400, 'familia', 'Olá, preenchi o contato no site. O Miguel está no 2º ano e gostaria de saber sobre o 3º ano em 2027.'],
         [398, 'equipe', 'Olá, Luciana! Vamos marcar uma visita para você conhecer a unidade?', { por: 'Bruno Lima' }],
@@ -474,10 +518,26 @@
       proximasFamilia: ['Oi, Bruno. Achamos o valor um pouco alto. Tem algum desconto para irmãos?'],
     });
 
+    // MAG PAS: ex-aluna do 9º Turbo, aprovada no CMB, volta pela trilha do MAG.
+    caso({
+      id: 'd-julia', unidade: 'an', frente: 'pas', etapa: 0, dono: 'Paulo Henrique', origem: 'WhatsApp direto', chance: 'alta',
+      resp: 'Cláudia Ramos', gResp: 'f', tel: '(61) 90001-1105', aluno: 'Júlia', gAluno: 'f', serie: '2ª série EM', objetivo: 'Medicina (UnB)',
+      criadoH: 30, etapaH: 30, resposta: 18, proximo: 'Agendar a aula experimental', proximoEm: 2,
+      perfilIA: [['Estudante', 'Júlia, 2ª série EM'], ['Turma', 'MAG PAS 2'], ['Objetivo', 'Medicina na UnB'], ['Escola atual', 'CMB, 2ª série'], ['Atenção', 'Perguntou se a Prova de Bolsas vale para o PAS']],
+      notas: [{ texto: 'Ex-aluna do 9º Turbo (2025), aprovada no CMB. A família já conhece o MAG.', por: 'Paulo Henrique', em: h(29), fixada: true }],
+      conversa: [
+        [30, 'familia', 'Oi! A Júlia fez o 9º Turbo com vocês e passou no CMB. Agora ela está na 2ª série e quer se preparar para o PAS, pensando em Medicina na UnB.'],
+        [29.7, 'equipe', 'Oi, Cláudia! Que alegria ter notícias da Júlia! O MAG PAS 2 aprofunda os conteúdos da 2ª série para a 2ª etapa do PAS/UnB.', { por: 'Paulo Henrique' }],
+        [29.7, 'equipe', 'Posso reservar uma aula experimental para ela conhecer a turma?', { por: 'Paulo Henrique', ia: true }],
+        [1.5, 'familia', 'Pode sim! Antes, uma dúvida: a Prova de Bolsas vale para o PAS 2?'],
+      ],
+      proximasFamilia: ['Entendi. Então pode ser a aula experimental no sábado de manhã?', 'Combinado, obrigada!'],
+    });
+
     return { contatos, negocios, mensagens, roteiroFamilia };
   }
 
   window.MAG_DADOS = {
-    DIA, HORA, UNIDADES, PAPEIS, PERFIS, EQUIPE, GERENTE, FRENTES, ORIGENS, MOTIVOS_GANHO, BASE_CONHECIMENTO, gerar,
+    DIA, HORA, UNIDADES, PAPEIS, PERFIS, EQUIPE, GERENTE, FRENTES, frentesDaUnidade, ofereceFrente, ORIGENS, MOTIVOS_GANHO, BASE_CONHECIMENTO, gerar,
   };
 })();

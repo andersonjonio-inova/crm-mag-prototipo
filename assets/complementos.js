@@ -131,8 +131,10 @@
     const quer = [campo('Interesse') || f.nome];
     const obj = campo('Objetivo');
     if (obj) quer.push(`objetivo: ${obj}`);
-    const motivo = campo('Motivo da troca');
+    const motivo = campo('Motivo da troca', 'Motivo');
     if (motivo) quer.push(minusc(motivo));
+    const turmas = CRM.trilha ? CRM.trilha.resumoTurmas(n) : '';
+    if (turmas) quer.push(turmas);
     itens.push({ rotulo: 'O que procura', texto: quer.join('; ') + '.' });
 
     const atencao = [];
@@ -148,7 +150,7 @@
       const dias = Math.floor((Date.now() - n.etapaDesde) / DIA);
       const partes = [`em “${f.etapas[n.etapa].nome}” ${dias < 1 ? 'desde hoje' : `há ${dias} ${dias === 1 ? 'dia' : 'dias'}`}`, ROTULO_CHANCE[n.chance].toLowerCase()];
       const r = CRM.agenda && CRM.agenda.reservaFutura(n.id);
-      if (r) partes.push(`${CRM.agenda.TIPOS[r.tipo].nome.toLowerCase()} ${CRM.agenda.quandoTexto(r.inicio)}`);
+      if (r) partes.push(`${CRM.agenda.TIPOS[r.tipo].nome.replace(/^\p{Lu}/u, (c) => c.toLowerCase())} ${CRM.agenda.quandoTexto(r.inicio)}`);
       if (CRM.esfriando(n)) partes.push('esfriando');
       itens.push({ rotulo: 'Onde está', texto: cap(partes.join(', ')) + '.' });
     } else {
@@ -222,7 +224,7 @@
           ? 'A resposta voltou para a conversa como nota interna: a equipe vê, a família não. A IA passa a usar a decisão na próxima sugestão.'
           : `${esc(g)} recebe o pedido no WhatsApp e responde de lá, sem abrir o CRM. A resposta volta para a conversa como nota interna.`}</p>
         <div class="celular" aria-label="WhatsApp de ${esc(gerente)} (simulação)">
-          <p class="celular-topo">${ic('celular', 16)} CRM MAG <span>aprovações</span></p>
+          <p class="celular-topo">${ic('celular', 16)} CRMAG <span>aprovações</span></p>
           <div class="celular-tela celular-conversa">
             <div class="bolha bolha-familia celular-bolha">${formatarWhats(textoPedido(n))}<span class="celular-hora">${horaMinuto(pedidoEm)}</span></div>
             ${dec ? `<div class="bolha bolha-equipe celular-bolha celular-resposta">${dec.aprovado ? '1' : '2'}. ${esc(dec.texto)}<span class="celular-hora">${horaMinuto(dec.em)}</span></div>
@@ -278,6 +280,7 @@
     { id: 'alertas', nome: 'Alertas: esfriando, aprovação, família aguardando', padrao: true },
     { id: 'fixada', nome: 'Anotação fixada', padrao: true },
     { id: 'documentos', nome: 'Documentos da matrícula, na etapa final', padrao: true },
+    { id: 'turmas', nome: 'Turmas complementares (Fênix, Aceleração, Reforço)', padrao: true },
     { id: 'proximo', nome: 'Próximo passo', padrao: true },
     { id: 'origem', nome: 'Origem do contato', padrao: false },
     { id: 'dias', nome: 'Dias na etapa', padrao: false },
@@ -293,8 +296,8 @@
   const compacto = () => prefs().compacto;
   const mostra = (campo) => (prefs().compacto ? NO_COMPACTO.includes(campo) : prefs().campos.includes(campo));
 
-  // Mensalidades de referência, valores de exemplo para a soma das colunas.
-  const MENSALIDADE = { prepcm: 690, turbo: 480, carreiras: 790, selecao: 560 };
+  // Mensalidades de referência, valores de exemplo para a soma das colunas. A MAG ainda vai confirmar os valores.
+  const MENSALIDADE = { prepcm: 690, turbo: 480, carreiras: 790, pas: 520 };
   function mensalidade(n) {
     if (n.frente !== 'colegio') return MENSALIDADE[n.frente] || 0;
     const s = contato(n.contatoId).serie || '';
@@ -313,8 +316,11 @@
     { id: 'eq-fechar', nome: 'Perto de fechar', filtros: { chance: true } },
     { id: 'eq-responder', nome: 'Responder primeiro', filtros: { aguardando: true } },
     { id: 'eq-esfriando', nome: 'Resgatar quem esfriou', filtros: { esfriando: true } },
+    { id: 'eq-turmas', nome: 'Oferecer turma complementar', filtros: { turmas: true } },
   ];
-  const FILTROS = [['chance', 'Chance alta'], ['esfriando', 'Esfriando'], ['aguardando', 'Família aguardando']];
+  const FILTROS = [['chance', 'Chance alta'], ['esfriando', 'Esfriando'], ['aguardando', 'Família aguardando'], ['turmas', 'Turma complementar']];
+  // O filtro de turmas só existe nas frentes que têm a caixa (Colégio, Colégios Militares e Turbo).
+  const filtroValeAqui = (k) => k !== 'turmas' || !CRM.trilha || CRM.trilha.temCaixa(CRM.S.ui.frente);
   function visoesVisiveis(p, u) {
     const salvas = (CRM.S.visoes || []).filter((v) => v.unidade === u && (v.equipe || v.dono === p.id));
     return {
@@ -322,7 +328,7 @@
       minhas: salvas.filter((v) => !v.equipe),
     };
   }
-  const filtrosUI = () => (CRM.S.ui.funilFiltros = CRM.S.ui.funilFiltros || { chance: false, esfriando: false, aguardando: false });
+  const filtrosUI = () => (CRM.S.ui.funilFiltros = CRM.S.ui.funilFiltros || { chance: false, esfriando: false, aguardando: false, turmas: false });
   const mesmaVisao = (v) => FILTROS.every(([k]) => !!(v.filtros || {})[k] === !!filtrosUI()[k]) && !!v.soMeus === !!CRM.S.ui.soMeus;
   function visaoAtual(p, u) {
     const temFiltro = FILTROS.some(([k]) => filtrosUI()[k]) || CRM.S.ui.soMeus;
@@ -336,6 +342,7 @@
     if (fl.chance && n.chance !== 'alta') return false;
     if (fl.esfriando && !CRM.esfriando(n)) return false;
     if (fl.aguardando && !(CRM.S.mensagens[n.id] && CRM.aguardandoEquipe(n))) return false;
+    if (fl.turmas && filtroValeAqui('turmas') && !CRM.trilha.temTurmaEmAberto(n)) return false;
     return true;
   }
   function descreverFiltros() {
@@ -361,7 +368,7 @@
         </select>
       </label>
       <div class="filtros-funil" role="group" aria-label="Filtros rápidos">
-        ${FILTROS.map(([k, v]) => `<button type="button" class="filtro-pilula" data-acao="filtro-funil" data-filtro="${k}" aria-pressed="${!!fl[k]}">${v}</button>`).join('')}
+        ${FILTROS.filter(([k]) => filtroValeAqui(k)).map(([k, v]) => `<button type="button" class="filtro-pilula" data-acao="filtro-funil" data-filtro="${k}" aria-pressed="${!!fl[k]}">${v}</button>`).join('')}
       </div>
       ${atual === '' ? '<button type="button" class="btn-texto" data-acao="salvar-visao">Salvar visão</button>' : ''}
       ${propria ? `<button type="button" class="btn-texto" data-acao="excluir-visao" data-id="${propria.id}">Excluir esta visão</button>` : ''}

@@ -1,5 +1,5 @@
 /*
- * Inteligência para a gestão: metas e previsão do mês, "Pergunte ao CRM", boletim das 21h,
+ * Inteligência para a gestão: metas e previsão do mês, "Pergunte ao CRMAG", boletim das 21h,
  * aviso de matrícula no celular e a tela de IA da unidade (qualidade, lacunas da base e sala de testes).
  * Tudo calculado no navegador com os dados fictícios. Nenhuma pergunta sai daqui.
  */
@@ -40,7 +40,8 @@
   }
   const somar = (xs) => xs.reduce((s, x) => ({ meta: s.meta + x.meta, feitas: s.feitas + x.feitas, previsao: s.previsao + x.previsao, antes: s.antes + x.antes }), { meta: 0, feitas: 0, previsao: 0, antes: 0 });
   const daUnidadeFrente = (u, fid) => medir((n) => n.unidade === u && n.frente === fid);
-  const daUnidade = (u, fids) => somar((fids || D.FRENTES.map((f) => f.id)).map((fid) => daUnidadeFrente(u, fid)));
+  // Só as frentes que a unidade oferece entram na meta (sem isso, o Colégio teria meta na Asa Norte).
+  const daUnidade = (u, fids) => somar((fids || D.FRENTES.map((f) => f.id)).filter((fid) => D.ofereceFrente(u, fid)).map((fid) => daUnidadeFrente(u, fid)));
   // Meta de cada pessoa: a meta da unidade repartida pela participação nas matrículas dos dois meses anteriores.
   function porPessoa(u) {
     const total = daUnidade(u);
@@ -125,12 +126,12 @@
 
   CRM.metas = { mes, nomeMes, daUnidade, daUnidadeFrente, daPessoa, porPessoa, somar, situacao, htmlPainel, htmlCartao, linhaMeta };
 
-  /* =================== Pergunte ao CRM =================== */
+  /* =================== Pergunte ao CRMAG =================== */
 
   const ORIGEM_RX = [['Anúncio Instagram', /instagram/], ['Anúncio Google', /google/], ['Indicação', /indicac/], ['Site', /\bsite\b/], ['Formulário Prova de Bolsas', /formulario/], ['WhatsApp direto', /whatsapp direto/]];
   const ORIGEM_FRASE = { 'Anúncio Instagram': 'pelo anúncio no Instagram', 'Anúncio Google': 'pelo anúncio no Google', 'Indicação': 'por indicação', 'Site': 'pelo site', 'Formulário Prova de Bolsas': 'pelo formulário da Prova de Bolsas', 'WhatsApp direto': 'direto pelo WhatsApp' };
-  const FRENTE_RX = [['prepcm', /colegios? militar|prep\.? ?cm|\bcmb\b|preparatorio (para )?colegio/], ['carreiras', /carreira|espcex|eear|\bafa\b/], ['turbo', /turbo/], ['selecao', /selecao/], ['colegio', /colegio/]];
-  const NA_FRENTE = { prepcm: 'no Prep. Colégios Militares', colegio: 'no Colégio MAG', turbo: 'no Método Turbo', carreiras: 'no Prep. Carreiras Militares', selecao: 'na Seleção Educacional' };
+  const FRENTE_RX = [['prepcm', /colegios? militar|prep\.? ?cm|\bcmb\b|preparatorio (para )?colegio/], ['carreiras', /carreira|selecao|espcex|epcar|colegio naval|escola naval|efomm|\bafa\b/], ['turbo', /turbo/], ['pas', /\bpas\b|\bunb\b/], ['colegio', /colegio/]];
+  const NA_FRENTE = { prepcm: 'no Prep. Colégios Militares', colegio: 'no Colégio MAG', turbo: 'no Método Turbo', carreiras: 'no Curso Seleção', pas: 'no MAG PAS' };
   const NA_UNIDADE = { an: 'na Asa Norte', ac: 'em Águas Claras' };
 
   const METRICAS = [
@@ -183,7 +184,7 @@
     const topicos = 'leads, matrículas, conversão, origem, motivos de perda, quem está esfriando, tempo até a matrícula, tempo de resposta, equipe e metas';
 
     if (metrica === 'pessoal') {
-      return { tipo: 'recusa', titulo: 'Só números por aqui', frase: 'O Pergunte ao CRM responde com números agregados e nunca mostra nome, telefone ou dados de uma família. Para ver uma família, use Contatos ou o Funil, que respeitam a sua unidade.', como: ['Regra de privacidade do painel: nenhum dado pessoal sai daqui.'] };
+      return { tipo: 'recusa', titulo: 'Só números por aqui', frase: 'O Pergunte ao CRMAG responde com números agregados e nunca mostra nome, telefone ou dados de uma família. Para ver uma família, use Contatos ou o Funil, que respeitam a sua unidade.', como: ['Regra de privacidade do painel: nenhum dado pessoal sai daqui.'] };
     }
     const citadas = [];
     if (/asa norte/.test(t)) citadas.push('an');
@@ -193,16 +194,24 @@
       return { tipo: 'recusa', titulo: 'Fora do seu acesso', frase: `Você vê só os números do ${unidade(escopo[0]).nome}. Os do ${unidade(proibida).nome} ficam com a gerência de lá e com a diretoria do grupo.`, como: ['A pergunta passa pela mesma camada de acesso do resto do sistema: a IA não enxerga o que você não enxerga.'] };
     }
     if (metrica === 'sem-dado') {
-      return { tipo: 'sem-dado', titulo: 'Não tenho esse dado', frase: 'O CRM guarda a jornada comercial, do primeiro contato à matrícula. Faturamento, mensalidades e notas ficam em outros sistemas, e eu não invento números.', como: [`Posso responder sobre ${topicos}.`] };
+      return { tipo: 'sem-dado', titulo: 'Não tenho esse dado', frase: 'O CRMAG guarda a jornada comercial, do primeiro contato à matrícula. Faturamento, mensalidades e notas ficam em outros sistemas, e eu não invento números.', como: [`Posso responder sobre ${topicos}.`] };
     }
     if (!metrica) {
       return { tipo: 'nao-entendi', titulo: 'Ainda não sei responder isso', frase: `Tente perguntar sobre ${topicos}. Dá para citar a unidade, a frente, a origem e o período, como “esta semana” ou “últimos 90 dias”.`, como: [] };
     }
 
-    const unidades = citadas.length ? citadas : escopo;
-    const porUnidade = unidades.length > 1;
     const fEntry = FRENTE_RX.find(([, rx]) => rx.test(t));
     const fr = fEntry ? frente(fEntry[0]) : null;
+    let unidades = citadas.length ? citadas : escopo;
+    // Cada frente só existe onde funciona: o Colégio em Águas Claras, o Curso Seleção na Asa Norte.
+    if (fr) {
+      const comFrente = unidades.filter((u) => D.ofereceFrente(u, fr.id));
+      if (!comFrente.length) {
+        return { tipo: 'sem-dado', titulo: `${fr.nome} não funciona ${unidades.length === 1 ? NA_UNIDADE[unidades[0]] : 'nessas unidades'}`, frase: `${fr.nome} fica só ${fr.unidades.map((u) => NA_UNIDADE[u]).join(' e ')}, então não há números dessa frente aqui.`, como: [`Frentes ${unidades.length === 1 ? NA_UNIDADE[unidades[0]] : 'nessas unidades'}: ${[...new Set(unidades.flatMap((u) => D.frentesDaUnidade(u).map((x) => x.nome)))].join(', ')}.`] };
+      }
+      unidades = comFrente;
+    }
+    const porUnidade = unidades.length > 1;
     const oEntry = metrica !== 'origem' ? ORIGEM_RX.find(([, rx]) => rx.test(t)) : null;
     const origem = oEntry ? oEntry[0] : null;
     const P = periodo(t, metrica);
@@ -216,7 +225,7 @@
     const quebra = (lista, valor, texto) => {
       let grupos;
       if (porUnidade) grupos = unidades.map((u) => [unidade(u).curto, lista.filter((n) => n.unidade === u)]);
-      else if (!fr) grupos = D.FRENTES.map((f) => [f.curto, lista.filter((n) => n.frente === f.id)]);
+      else if (!fr) grupos = D.frentesDaUnidade(unidades[0]).map((f) => [f.curto, lista.filter((n) => n.frente === f.id)]);
       else if (!origem) grupos = D.ORIGENS.map((o) => [o, lista.filter((n) => n.origem === o)]);
       else return null;
       return grupos.map(([rotulo, ns]) => ({ rotulo, valor: valor(ns), texto: texto(ns) })).filter((x) => x.valor > 0).sort((a, b) => b.valor - a.valor);
@@ -326,9 +335,9 @@
       const fids = fr ? [fr.id] : D.FRENTES.map((f) => f.id);
       const tot = somar(unidades.map((u) => daUnidade(u, fids)));
       const st = situacao(tot);
-      const itens = (porUnidade ? unidades.map((u) => [unidade(u).curto, daUnidade(u, fids)]) : (fr ? [] : D.FRENTES.map((f) => [f.curto, daUnidadeFrente(unidades[0], f.id)])))
+      const itens = (porUnidade ? unidades.map((u) => [unidade(u).curto, daUnidade(u, fids)]) : (fr ? [] : D.frentesDaUnidade(unidades[0]).map((f) => [f.curto, daUnidadeFrente(unidades[0], f.id)])))
         .map(([rotulo, x]) => ({ rotulo, valor: x.meta ? x.previsao / x.meta : 0, texto: `${pct(x.previsao, x.meta)}% (${x.previsao} de ${x.meta})` }));
-      const abaixo = (porUnidade ? unidades.map((u) => [unidade(u).curto, daUnidade(u, fids)]) : D.FRENTES.map((f) => [f.curto, daUnidadeFrente(unidades[0], f.id)])).filter(([, x]) => situacao(x).id === 'abaixo').map(([r]) => r);
+      const abaixo = (porUnidade ? unidades.map((u) => [unidade(u).curto, daUnidade(u, fids)]) : D.frentesDaUnidade(unidades[0]).map((f) => [f.curto, daUnidadeFrente(unidades[0], f.id)])).filter(([, x]) => situacao(x).id === 'abaixo').map(([r]) => r);
       return {
         titulo: `${pct(tot.previsao, tot.meta)}% da meta`,
         frase: `${st.id === 'bate' ? 'Sim, no ritmo atual.' : st.id === 'perto' ? 'Por pouco: está perto.' : 'No ritmo atual, não.'} Previsão de ${fmt(tot.previsao)} matrículas para uma meta de ${fmt(tot.meta)} em ${nomeMes()}, ${onde}. Até agora, ${fmt(tot.feitas)}.${abaixo.length ? ` Abaixo do ritmo: ${abaixo.join(', ')}.` : ''}`,
@@ -368,7 +377,7 @@
     html() {
       const p = perfil();
       return `<section class="pergunte cartao-grafico" aria-labelledby="pergunte-t">
-        <header class="cartao-grafico-cab"><div><h3 id="pergunte-t">${ic('ia', 18)} Pergunte ao CRM</h3>
+        <header class="cartao-grafico-cab"><div><h3 id="pergunte-t">${ic('ia', 18)} Pergunte ao CRMAG</h3>
           <p>Em português, sobre os números ${p.papel === 'admin' ? 'do grupo' : 'do ' + esc(unidade(unidadeAtiva()).nome)}. A resposta diz como foi calculada e nunca mostra dados de famílias.</p></div></header>
         <form class="pergunte-form" data-form="perguntar" autocomplete="off">
           <label class="visualmente-oculto" for="pergunta">Sua pergunta</label>
@@ -408,7 +417,7 @@
   /* =================== Boletim das 21h =================== */
 
   // O boletim cobre o intervalo entre um envio e o seguinte: das 21h de ontem até agora (ou até as 21h de hoje).
-  const NOME_TIPO_PLURAL = { visita: 'visitas à unidade', aula: 'aulas experimentais', diagnostico: 'diagnósticos', coordenacao: 'conversas com a coordenação' };
+  const NOME_TIPO_PLURAL = { visita: 'visitas à unidade', aula: 'aulas experimentais', diagnostico: 'diagnósticos', aulapas: 'aulas experimentais do PAS' };
   function dadosBoletim() {
     const p = perfil();
     const us = p.papel === 'admin' ? p.unidades : [unidadeAtiva()];
@@ -442,7 +451,7 @@
     const tot = b.porU.reduce((s, x) => ({ leads: s.leads + x.leads, ganhos: s.ganhos + x.ganhos, perdas: s.perdas + x.perdas }), { leads: 0, ganhos: 0, perdas: 0 });
     const data = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
     const linhas = [];
-    linhas.push(`*Boletim do CRM MAG*, ${data}`);
+    linhas.push(`*Boletim do CRMAG*, ${data}`);
     linhas.push('');
     linhas.push(`*Desde o boletim de ontem${grupo ? '' : ', ' + NA_UNIDADE[b.us[0]]}:* ${plural(tot.leads, 'lead novo', 'leads novos')}, ${plural(tot.ganhos, 'matrícula', 'matrículas')} e ${plural(tot.perdas, 'perda', 'perdas')}.`);
     if (grupo) b.porU.forEach((x) => linhas.push(`• ${unidade(x.u).curto}: ${plural(x.leads, 'lead', 'leads')}, ${plural(x.ganhos, 'matrícula', 'matrículas')}, ${plural(x.perdas, 'perda', 'perdas')}.`));
@@ -463,7 +472,7 @@
     const tipos = Object.entries(b.amanha);
     if (tipos.length) {
       linhas.push('');
-      linhas.push(`*Amanhã na agenda:* ${tipos.map(([k, q]) => `${fmt(q)} ${q === 1 ? CRM.agenda.TIPOS[k].nome.toLowerCase() : NOME_TIPO_PLURAL[k]}`).join(', ')}.`);
+      linhas.push(`*Amanhã na agenda:* ${tipos.map(([k, q]) => `${fmt(q)} ${q === 1 ? CRM.agenda.TIPOS[k].nome.replace(/^\p{Lu}/u, (c) => c.toLowerCase()) : NOME_TIPO_PLURAL[k]}`).join(', ')}.`);
     }
     linhas.push('');
     linhas.push(`_Para ${p.papel === 'admin' ? 'a diretoria do grupo' : 'a gerência do ' + unidade(b.us[0]).nome}. Só números, sem dados de famílias._`);
@@ -482,7 +491,7 @@
         <h2 id="dialogo-titulo">Boletim das 21h</h2>
         <p class="dialogo-aviso">${antesDas21 ? 'Prévia com os números desde o boletim de ontem até agora. O de hoje sai sozinho às 21h.' : 'O boletim de hoje, enviado às 21h.'} Vai para ${p.papel === 'admin' ? 'Helena Prado, da diretoria' : esc(p.nome) + ', da gerência'}, pelo WhatsApp e por e-mail.</p>
         <div class="celular" aria-label="Prévia da mensagem no WhatsApp">
-          <p class="celular-topo">${ic('celular', 16)} CRM MAG <span>avisos</span></p>
+          <p class="celular-topo">${ic('celular', 16)} CRMAG <span>avisos</span></p>
           <div class="celular-tela"><div class="bolha bolha-familia celular-bolha">${formatarWhats(textoBoletim())}<span class="celular-hora">21:00</span></div></div>
         </div>
         <p class="nota">No protótipo, nada é enviado. No DeskcommCRM, o relatório diário existe por unidade; o boletim que soma o grupo é desenvolvimento nosso.</p>
@@ -509,7 +518,7 @@
       document.body.appendChild(el);
       el.addEventListener('click', () => { el.hidden = true; });
     }
-    el.innerHTML = `<p class="aviso-celular-app"><span class="aviso-celular-icone" aria-hidden="true">MAG</span> CRM MAG <span>agora</span></p>
+    el.innerHTML = `<p class="aviso-celular-app"><span class="aviso-celular-icone" aria-hidden="true">MAG</span> CRMAG <span>agora</span></p>
       <p class="aviso-celular-titulo">${esc(titulo)}</p><p class="aviso-celular-texto">${esc(texto)}</p>
       <p class="aviso-celular-rodape">${ic('celular', 12)} Aviso no celular da diretoria (simulação)</p>`;
     el.hidden = false;
@@ -548,11 +557,12 @@
     return l ? { tema: l.tema, bolhas: l.proposta } : null;
   };
 
-  const teste = { frente: 'colegio', texto: '', resultado: null };
+  const teste = { frente: 'turbo', texto: '', resultado: null };
   const EXEMPLOS_TESTE = ['A bolsa de 50% é garantida?', 'Tem desconto para irmãos?', 'Vocês têm transporte escolar?', 'Quero conhecer a escola', 'Pode ser no sábado de manhã?', 'Quero falar com o responsável'];
 
   function testar() {
     const u = unidadeAtiva();
+    if (!D.ofereceFrente(u, teste.frente)) teste.frente = D.frentesDaUnidade(u)[0].id;
     const f = frente(teste.frente);
     const n = { id: 'teste-ia', unidade: u, frente: f.id, etapa: 0, status: 'aberto', contatoId: null };
     const c = { responsavel: 'Paula (teste)', generoResp: 'f', aluno: 'Pedro', generoAluno: 'm', serie: f.series[0] };
@@ -631,7 +641,7 @@
         <h2 id="ia-t-t">Sala de testes</h2>
         <p class="secao-intro">Escreva como se fosse uma família e veja o que a IA responderia, com as regras aplicadas. Nada é enviado nem gravado.</p>
         <form class="teste-form" data-form="testar-ia" autocomplete="off">
-          <label class="campo">Frente<select name="frente" data-change="teste-frente">${D.FRENTES.map((f) => `<option value="${f.id}" ${teste.frente === f.id ? 'selected' : ''}>${esc(f.nome)}</option>`).join('')}</select></label>
+          <label class="campo">Frente<select name="frente" data-change="teste-frente">${D.frentesDaUnidade(unidadeAtiva()).map((f) => `<option value="${f.id}" ${teste.frente === f.id ? 'selected' : ''}>${esc(f.nome)}</option>`).join('')}</select></label>
           <label class="campo teste-texto">Mensagem da família<textarea name="texto" rows="2" data-input="teste-texto" placeholder="Ex.: A bolsa de 50% é garantida?">${esc(teste.texto)}</textarea></label>
           <div class="pergunte-sugestoes" role="group" aria-label="Mensagens de exemplo">${EXEMPLOS_TESTE.map((x) => `<button type="button" class="filtro-pilula" data-acao="teste-exemplo" data-texto="${esc(x)}">${esc(x)}</button>`).join('')}</div>
           <button type="submit" class="btn-primario">Ver o que a IA responderia</button>

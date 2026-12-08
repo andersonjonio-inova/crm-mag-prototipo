@@ -29,7 +29,10 @@
     const p = perfil();
     const fl = CRM.S.ui.filtro;
     const unidades = p.papel === 'admin' ? (fl.unidade === 'todas' ? p.unidades : [fl.unidade]) : [unidadeAtiva()];
-    const frentes = fl.frente === 'todas' ? D.FRENTES : [frente(fl.frente)];
+    // Só entram as frentes que funcionam nas unidades escolhidas (o Colégio fica em Águas Claras; o Curso Seleção, na Asa Norte).
+    const ofertadas = D.FRENTES.filter((f) => unidades.some((u) => D.ofereceFrente(u, f.id)));
+    if (fl.frente !== 'todas' && !ofertadas.some((f) => f.id === fl.frente)) fl.frente = 'todas';
+    const frentes = fl.frente === 'todas' ? ofertadas : [frente(fl.frente)];
     const fids = new Set(frentes.map((f) => f.id));
     const fim = Date.now();
     const P = fl.periodo * DIA;
@@ -97,7 +100,7 @@
         <label>Frente
           <select data-change="filtro-frente">
             <option value="todas" ${fl.frente === 'todas' ? 'selected' : ''}>Todas as frentes</option>
-            ${D.FRENTES.map((f) => `<option value="${f.id}" ${fl.frente === f.id ? 'selected' : ''}>${esc(f.nome)}</option>`).join('')}
+            ${D.FRENTES.filter((f) => c.unidades.some((u) => D.ofereceFrente(u, f.id))).map((f) => `<option value="${f.id}" ${fl.frente === f.id ? 'selected' : ''}>${esc(f.nome)}</option>`).join('')}
           </select>
         </label>
         <button type="button" class="btn filtros-boletim" data-acao="abrir-boletim">${CRM.icone('celular', 18)}<span>Boletim das 21h</span></button>
@@ -128,6 +131,7 @@
         ${cartaoGrafico('g-abandono', 'Abandono por etapa', 'Quantos leads do período chegaram a cada etapa. Cada frente tem as suas.', { largo: true })}
         ${cartaoGrafico('g-perdas', 'Motivos de perda', 'Motivo obrigatório escolhido pela equipe ao marcar a perda.')}
         ${cartaoGrafico('g-gargalos', 'Gargalos da jornada', `Tempo médio parado em cada etapa. ${esfriandoAgora} negócio${esfriandoAgora === 1 ? '' : 's'} esfriando agora.`)}
+        ${cartaoGrafico('g-turmas', 'Turmas complementares', 'Fênix, Aceleração e Reforço indicados a quem chegou no período pelo Colégio MAG, pelos Colégios Militares ou pelo Turbo. Fênix e Aceleração só na Asa Norte. Mensalidades de exemplo, ainda a confirmar com a MAG.', { largo: true })}
       </div>
       <section class="cartao-grafico largo" aria-labelledby="g-equipe-t">
         <header class="cartao-grafico-cab"><div><h3 id="g-equipe-t">Desempenho das equipes</h3><p>Leads que cada pessoa recebeu no período e o que aconteceu com eles.</p></div></header>
@@ -156,6 +160,7 @@
 
     // 2. Conversão frente × unidade
     const celula = (l, col) => {
+      if (!D.ofereceFrente(col.id, l.id)) return { v: null, vazio: 'não funciona aqui' };
       const leads = c.coorte.filter((n) => n.frente === l.id && n.unidade === col.id);
       if (!leads.length) return { v: null };
       const ok = leads.filter((n) => n.status === 'ganho').length;
@@ -164,7 +169,7 @@
     const colunas = c.unidades.map((u) => ({ id: u, nome: unidade(u).curto }));
     G.mapaCalor(document.getElementById('g-conv'), { linhas: c.frentes, colunas, celula });
     G.tabela(document.getElementById('g-conv-tab'), ['Frente', ...colunas.map((x) => x.nome)],
-      c.frentes.map((f) => [f.nome, ...colunas.map((col) => { const x = celula(f, col); return x.v == null ? 'sem leads' : `${x.texto} (${x.dica.linhas[1].valor})`; })]), 'Conversão por frente e unidade');
+      c.frentes.map((f) => [f.nome, ...colunas.map((col) => { const x = celula(f, col); return x.v == null ? (x.vazio || 'sem leads') : `${x.texto} (${x.dica.linhas[1].valor})`; })]), 'Conversão por frente e unidade');
 
     // 3. Conversão por origem
     const origens = [...new Set(c.coorte.map((n) => n.origem))].map((o) => {
@@ -186,7 +191,7 @@
       const leadsCanal = todosDoPeriodo.filter((n) => n.origem === o).length;
       const leads = c.coorte.filter((n) => n.origem === o).length;
       const parte = leadsCanal ? leads / leadsCanal : 0;
-      const invest = INVESTIMENTO[o] * diasP * c.unidades.length * (c.frentes.length === D.FRENTES.length ? 1 : parte);
+      const invest = INVESTIMENTO[o] * diasP * c.unidades.length * (c.fl.frente === 'todas' ? 1 : parte);
       const mats = c.ganhos.filter((n) => n.origem === o).length;
       return { o, invest, leads, mats, custo: mats ? invest / mats : null };
     });
@@ -228,6 +233,31 @@
       const q = respondidas.filter((x) => x.ps.nota === v).length;
       return [`Nota ${v}`, fmt(q), pct(q, respondidas.length) + '%'];
     }).concat([['Sem resposta', fmt(pesquisas.length - respondidas.length), pct(pesquisas.length - respondidas.length, pesquisas.length) + '% das enviadas']]), 'Satisfação depois da matrícula');
+
+    // 3d. Turmas complementares: indicações e matrículas na Fênix, na Aceleração e no Reforço.
+    const gt = document.getElementById('g-turmas');
+    const comCaixa = c.coorte.filter((n) => CRM.trilha.temCaixa(n.frente));
+    const est = CRM.trilha.estatisticas(comCaixa);
+    const soma = (k) => est.reduce((t, x) => t + x[k], 0);
+    gt.textContent = '';
+    if (!comCaixa.length) gt.textContent = 'As turmas complementares ficam no Colégio MAG, no Prep. Colégios Militares e no Método Turbo. Escolha uma dessas frentes, ou todas.';
+    else {
+      gt.innerHTML = `<div class="turmas-painel">
+        <dl class="turmas-kpis">
+          <div><dt>Turmas indicadas</dt><dd>${fmt(soma('interesse'))}</dd></div>
+          <div><dt>Matrículas nas turmas</dt><dd>${fmt(soma('matriculas'))}</dd></div>
+          <div><dt>Mensalidades de referência (exemplo)</dt><dd>${brl(soma('receita'))}<span>/mês</span></dd></div>
+          <div><dt>Indicadas a partir de sugestão da IA</dt><dd>${pct(soma('ia'), soma('interesse'))}%</dd></div>
+        </dl>
+        <div id="g-turmas-barras"></div>
+      </div>`;
+      G.barras(document.getElementById('g-turmas-barras'), est.map((x) => ({
+        rotulo: x.t.nome, valor: x.matriculas, texto: `${fmt(x.matriculas)} de ${fmt(x.interesse)} (${pct(x.matriculas, x.interesse)}%)`,
+        dica: { titulo: x.t.nome, linhas: [{ valor: fmt(x.interesse), rotulo: 'indicações' }, { valor: fmt(x.matriculas), rotulo: 'matrículas' }, { valor: brl(x.receita), rotulo: 'por mês, referência' }] },
+      })), { max: Math.max(...est.map((x) => x.interesse), 1) });
+    }
+    G.tabela(document.getElementById('g-turmas-tab'), ['Turma', 'Para quem', 'Indicações', 'Matrículas', 'Conversão', 'Sugeridas pela IA', 'Mensalidades de referência'],
+      est.map((x) => [x.t.nome, x.t.publico, fmt(x.interesse), fmt(x.matriculas), pct(x.matriculas, x.interesse) + '%', fmt(x.ia), brl(x.receita) + '/mês']), 'Turmas complementares');
 
     // 4. Abandono por etapa: um pequeno gráfico por frente
     const abandono = document.getElementById('g-abandono');
@@ -359,7 +389,7 @@
           </label>
           <fieldset class="campo">
             <legend>Frentes</legend>
-            <div class="opcoes-linha">${D.FRENTES.map((f) => `<label class="opcao"><input type="checkbox" data-change="campanha-frente" value="${f.id}" ${ed.frentes.includes(f.id) ? 'checked' : ''}> ${esc(f.nome)}</label>`).join('')}</div>
+            <div class="opcoes-linha">${D.frentesDaUnidade(u).map((f) => `<label class="opcao"><input type="checkbox" data-change="campanha-frente" value="${f.id}" ${ed.frentes.includes(f.id) ? 'checked' : ''}> ${esc(f.nome)}</label>`).join('')}</div>
           </fieldset>
           <fieldset class="campo">
             <legend>Quem recebe</legend>
@@ -443,8 +473,8 @@
 
         <section aria-labelledby="cfg-funis">
           <h2 id="cfg-funis">Funis do ${esc(unidade(u).nome)}</h2>
-          <p class="secao-intro">Um funil por frente, com etapas, vocabulário e motivos de perda próprios. Proposta para validar com cada coordenação.</p>
-          ${D.FRENTES.map((f) => `<details class="funil-config">
+          <p class="secao-intro">Um funil por frente, com etapas, vocabulário e motivos de perda próprios. Proposta para validar com cada coordenação. ${esc(D.FRENTES.filter((f) => !f.unidades.includes(u)).map((f) => `${f.nome} fica no ${f.unidades.map((x) => unidade(x).nome).join(' e no ')}`).join('; '))}.</p>
+          ${D.frentesDaUnidade(u).map((f) => `<details class="funil-config">
             <summary><span class="funil-nome">${esc(f.nome)}</span> <span class="funil-meta">${f.etapas.length} etapas, chama o lead de ${esc(f.lead.toLowerCase())}</span></summary>
             <div class="funil-detalhe">
               <ol class="etapas-config">${f.etapas.map((e) => `<li><span>${esc(e.nome)}</span><span class="etapa-janela">${e.ganho ? 'conta como matrícula' : 'esfria após ' + (e.janelaH / 24) + ' dias parado'}</span></li>`).join('')}</ol>
@@ -498,7 +528,7 @@
     },
     {
       titulo: 'Um funil por frente, de arrastar', status: 'configurar',
-      criterio: 'Cinco frentes com etapas e vocabulário próprios. Mover um lead é um arrasto, como no Trello.',
+      criterio: 'Cinco frentes com etapas e vocabulário próprios, e cada unidade vê só as que oferece: o Colégio MAG fica em Águas Claras e o Curso Seleção na Asa Norte. Mover um lead é um arrasto, como no Trello.',
       mostrar: () => CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'prepcm' }),
     },
     {
@@ -533,8 +563,8 @@
     },
     {
       titulo: 'Trocar de frente sem contar como perda', status: 'pronto',
-      criterio: 'Uma família do Colégio que passa para o Preparatório continua a mesma jornada.',
-      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'colegio' }); CRM.ui.trocarFrente('d-roberto'); },
+      criterio: 'Uma família do Turbo que passa para o Preparatório continua a mesma jornada. A troca só oferece as frentes da unidade.',
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'turbo' }); CRM.ui.trocarFrente('d-roberto'); },
     },
     {
       titulo: 'Campanha só da unidade, só com consentimento', status: 'pronto',
@@ -553,8 +583,8 @@
     },
     {
       titulo: 'Transferir família entre unidades', status: 'desenvolver',
-      criterio: 'A família que mudou de bairro troca de unidade com registro de auditoria. A outra equipe passa a não vê-la.',
-      mostrar: () => { CRM.ir({ perfil: 'helena', unidade: 'an', tela: 'funil', frente: 'colegio' }); CRM.ui.transferir('d-roberto'); },
+      criterio: 'A família que mudou de bairro troca de unidade com registro de auditoria. A outra equipe passa a não vê-la. Se a frente não existe no destino, como o Curso Seleção em Águas Claras, a família escolhe a frente de lá.',
+      mostrar: () => { CRM.ir({ perfil: 'helena', unidade: 'an', tela: 'funil', frente: 'turbo' }); CRM.ui.transferir('d-roberto'); },
     },
     /* Além dos requisitos: primeira onda */
     {
@@ -588,7 +618,7 @@
       mostrar: () => { CRM.ir({ perfil: 'helena', tela: 'painel' }); const m = document.querySelector('.metas'); if (m) m.scrollIntoView({ block: 'start' }); },
     },
     {
-      onda: 1, titulo: 'Pergunte ao CRM', status: 'desenvolver',
+      onda: 1, titulo: 'Pergunte ao CRMAG', status: 'desenvolver',
       criterio: 'A diretoria pergunta em português e recebe número, gráfico e como foi calculado. Só números agregados, e cada pessoa só pergunta sobre o que já pode ver.',
       como: 'Depois entre como Juliana e pergunte sobre Águas Claras: ela recebe a recusa, porque só vê a Asa Norte.',
       mostrar: () => { CRM.ir({ perfil: 'helena', tela: 'painel' }); CRM.pergunte.perguntar('Quantas matrículas fizemos este mês, comparado ao mês passado?'); },
@@ -616,7 +646,7 @@
       onda: 2, titulo: 'De onde veio cada dado da IA', status: 'desenvolver',
       criterio: 'Cada campo do perfil preenchido pela IA tem ✦ e a origem, como “lido na mensagem de 12/11, 14h”. Campo corrigido por uma pessoa fica com o nome dela, e a IA não o troca mais.',
       como: 'Passe o mouse sobre a origem para ver o trecho da conversa. A escola da Sofia foi corrigida pela Ana; use “Corrigir” em outro campo.',
-      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'colegio' }); CRM.ui.abrirGaveta('d-roberto'); rolarGaveta('g-ia'); },
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'turbo' }); CRM.ui.abrirGaveta('d-roberto'); rolarGaveta('g-ia'); },
     },
     {
       onda: 2, titulo: 'Aprovação de bolsa pelo WhatsApp da gerente', status: 'configurar',
@@ -672,7 +702,7 @@
     {
       onda: 2, titulo: 'Anotação fixada no topo', status: 'pronto',
       criterio: '“O irmão da Sofia já estuda na unidade” fica no topo do card aberto e aparece no card do funil.',
-      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'colegio' }); CRM.ui.abrirGaveta('d-roberto'); },
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'turbo' }); CRM.ui.abrirGaveta('d-roberto'); },
     },
     {
       onda: 2, titulo: 'Respostas rápidas com arquivo', status: 'configurar',
@@ -682,6 +712,43 @@
         const d = document.querySelector('.rapidas');
         if (d) { d.open = true; d.querySelector('summary').focus(); }
       },
+    },
+    /* Trilha do MAG: MAG PAS e turmas complementares */
+    {
+      onda: 3, titulo: 'MAG PAS: uma frente só dele', status: 'configurar',
+      criterio: 'O MAG PAS tem aba e funil próprios. O card mostra a série, a turma (PAS 1, 2 ou 3) e o curso pretendido na UnB, e a agenda tem a aula experimental do PAS.',
+      como: 'A Júlia fez o 9º Turbo, passou no CMB e voltou pela trilha. A anotação fixada lembra isso à equipe.',
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'pas' }); CRM.ui.abrirGaveta('d-julia'); },
+    },
+    {
+      onda: 3, titulo: 'Turmas complementares no card', status: 'desenvolver',
+      criterio: 'Turma Fênix, Turma de Aceleração e Reforço ficam numa caixa no card do Colégio MAG, dos Colégios Militares e do Método Turbo. Só aparecem as turmas que cabem na série, a caixa mostra o que a trilha do MAG indica agora e no ano seguinte, e cada turma vai de Interesse a Matriculado. Fênix e Aceleração existem só na Asa Norte: a IA só sugere o que a unidade do card oferece.',
+      como: 'A Sofia está no 8º ano e quer o 9º Turbo. A IA leu “mais preparação para o Ensino Médio” na conversa do Roberto e sugere a Turma de Aceleração. Clique em “Adicionar ao card” e depois em “Enviar a ficha pela conversa”.',
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'turbo' }); CRM.ui.abrirGaveta('d-roberto'); rolarGaveta('g-turmas'); },
+    },
+    {
+      onda: 3, titulo: 'Turmas no funil: selo, filtro e visão', status: 'desenvolver',
+      criterio: 'O card do funil mostra as turmas em andamento e as já matriculadas. O filtro “Turma complementar” e a visão da equipe “Oferecer turma complementar” juntam quem tem turma em aberto ou sugestão da IA.',
+      mostrar: () => {
+        CRM.ir({ perfil: 'bruno', tela: 'funil', frente: 'colegio' });
+        CRM.S.ui.funilFiltros = { chance: false, esfriando: false, aguardando: false, turmas: true };
+        CRM.S.ui.soMeus = false;
+        CRM.salvar();
+        CRM.render();
+        const v = document.querySelector('.funil-visoes');
+        if (v) v.scrollIntoView({ block: 'center' });
+      },
+    },
+    {
+      onda: 3, titulo: 'A bolsa fica no edital', status: 'configurar',
+      criterio: 'A Prova de Bolsas 2027 vale para 3º, 4º, 5º e 9º Turbo. Se a família pergunta de bolsa no MAG PAS, na Fênix, na Aceleração ou no Reforço, a IA explica e não promete nada.',
+      como: 'A mãe da Júlia perguntou se a Prova de Bolsas vale para o PAS 2. Depois, simule a resposta da família: a IA reserva a aula experimental do PAS.',
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'conversas', conversa: 'd-julia' }); CRM.ui.sugerir(); },
+    },
+    {
+      onda: 3, titulo: 'Turmas complementares no painel', status: 'desenvolver',
+      criterio: 'Quantas turmas foram indicadas, quantas viraram matrícula, quanto isso soma por mês e quanto veio de sugestão da IA. O MAG PAS entra nos indicadores como as outras frentes.',
+      mostrar: () => { CRM.ir({ perfil: 'helena', tela: 'painel' }); const g = document.querySelector('[aria-labelledby="g-turmas-t"]'); if (g) g.scrollIntoView({ block: 'center' }); },
     },
   ];
 
@@ -749,7 +816,10 @@
         <ol class="roteiro-passos roteiro-passos-onda" style="counter-reset: passo ${PASSOS.filter((s) => !s.onda).length}">${PASSOS.map((s, i) => (s.onda === 1 ? passoHTML(s, i) : '')).join('')}</ol>
         <h3 class="roteiro-onda">Além dos requisitos: segunda onda</h3>
         <p class="roteiro-intro">Complementos rápidos: menos tempo lendo conversa, menos dado sem origem e mais controle para a gerência.</p>
-        <ol class="roteiro-passos roteiro-passos-onda" style="counter-reset: passo ${PASSOS.filter((s) => s.onda !== 2).length}">${PASSOS.map((s, i) => (s.onda === 2 ? passoHTML(s, i) : '')).join('')}</ol>`;
+        <ol class="roteiro-passos roteiro-passos-onda" style="counter-reset: passo ${PASSOS.filter((s) => !s.onda || s.onda === 1).length}">${PASSOS.map((s, i) => (s.onda === 2 ? passoHTML(s, i) : '')).join('')}</ol>
+        <h3 class="roteiro-onda">Trilha do MAG: MAG PAS e turmas complementares</h3>
+        <p class="roteiro-intro">Pedido da MAG depois da segunda onda, desenhado a partir da trilha do site 2027: o MAG PAS como frente própria e a Fênix, a Aceleração e o Reforço como turmas que se somam ao card.</p>
+        <ol class="roteiro-passos roteiro-passos-onda" style="counter-reset: passo ${PASSOS.filter((s) => !s.onda || s.onda < 3).length}">${PASSOS.map((s, i) => (s.onda === 3 ? passoHTML(s, i) : '')).join('')}</ol>`;
     },
   };
 })();

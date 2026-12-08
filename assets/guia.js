@@ -158,7 +158,7 @@
       pratica: 'arraste um card para a etapa seguinte e depois clique em “Desfazer” no aviso que aparece embaixo.',
       passos: [
         { alvo: '.abas-frentes', titulo: 'Uma aba por frente',
-          texto: 'Cada frente da MAG tem o próprio funil, com etapas, nomes e motivos de perda próprios. O número na aba é quantos negócios estão em aberto.' },
+          texto: 'Cada frente da MAG tem o próprio funil, com etapas, nomes e motivos de perda próprios. O MAG PAS também tem o seu. Cada unidade vê só as frentes que oferece: o Colégio MAG fica em Águas Claras e o Curso Seleção na Asa Norte. O número na aba é quantos negócios estão em aberto.' },
         { alvo: () => [$('.percurso'), ...$$('.coluna-cab')], titulo: 'Etapas da jornada',
           texto: 'Cada coluna é uma etapa, e a linha no alto sobe até a matrícula, marcada em amarelo. Arraste um card para mudar de etapa. Durante o arraste aparece embaixo a área “Perdido”, que pede o motivo da perda.' },
         { alvo: '.coluna:not(.coluna-ganho) .cartao', titulo: 'O card',
@@ -168,7 +168,7 @@
         { alvo: '.cartao-frio', opcional: true, se: haEsfriando, titulo: 'Esfriando',
           texto: 'Cada etapa tem um prazo. Se a família fica parada além dele, sem conversa, o card ganha o selo “Esfriando”: é a hora de retomar o contato.' },
         { alvo: '.funil-visoes', titulo: 'Visões e campos do card',
-          texto: 'Escolha uma visão da equipe, como “Perto de fechar”, ou combine os filtros rápidos e salve a sua. Em “Campos do card”, cada pessoa decide o que o card mostra, com modo compacto. No alto de cada coluna, a soma das mensalidades de referência.' },
+          texto: 'Escolha uma visão da equipe, como “Perto de fechar”, ou combine os filtros rápidos e salve a sua. Em “Campos do card”, cada pessoa decide o que o card mostra, com modo compacto. No Colégio, nos Colégios Militares e no Turbo, o filtro “Turma complementar” junta quem tem Fênix, Aceleração ou Reforço em aberto. No alto de cada coluna, a soma das mensalidades de referência.' },
         { alvo: '.funil-ferramentas', titulo: 'Buscar e cadastrar',
           texto: (p) => (podeEditar(p)
             ? 'Busque pela família ou pelo aluno, mostre só os seus cards ou cadastre um contato novo. O cadastro pede só nome, WhatsApp, frente e série.'
@@ -190,6 +190,8 @@
           texto: 'Se a família não responder até o prazo, o sistema envia uma mensagem curta de retomada. Você vê o texto antes e pode pausar.' },
         { alvo: '#gaveta section[aria-labelledby="g-docs"]', lado: 'esquerda', opcional: true, titulo: 'Documentos da matrícula',
           texto: 'Na etapa final, a lista do que a secretaria já recebeu. O card no funil mostra quantos faltam.' },
+        { alvo: '#gaveta section[aria-labelledby="g-turmas"]', lado: 'esquerda', opcional: true, titulo: 'Turmas complementares',
+          texto: 'No Colégio, nos Colégios Militares e no Turbo, a Turma Fênix, a Turma de Aceleração e o Reforço se somam ao card. Só aparecem as que cabem na série, com o que a trilha do MAG indica agora e no ano seguinte. Quando a família dá o sinal na conversa, a IA sugere a turma e mostra de onde tirou.' },
         { alvo: '#gaveta section[aria-labelledby="g-ia"]', lado: 'esquerda', titulo: 'Perfil preenchido pela IA',
           texto: 'A IA lê a conversa e anota série, escola, objetivo e outras informações. O ✦ marca o que ela preencheu e diz de onde veio, como “lido na mensagem de 12/11, 14h”. Corrija um campo e ele fica com o seu nome: a IA não o troca mais.' },
         { alvo: '#gaveta [data-acao="resumir"]', lado: 'esquerda', titulo: 'Resumir com a IA',
@@ -275,7 +277,7 @@
             : 'Escolha o período e a frente. Os números são só desta unidade.') },
         { alvo: '[data-acao="abrir-boletim"]', titulo: 'Boletim das 21h',
           texto: (p) => `Prévia do resumo que ${ehAdmin(p) ? 'a diretoria' : 'a gerência'} recebe no celular todo dia às 21h: números do dia, meta do mês e o que pede atenção. Cada matrícula também avisa na hora.` },
-        { alvo: '.pergunte', titulo: 'Pergunte ao CRM',
+        { alvo: '.pergunte', titulo: 'Pergunte ao CRMAG',
           texto: 'Escreva uma pergunta em português, como “Quantos leads do Turbo chegaram esta semana?”. A resposta traz o número, um gráfico e como foi calculada. Nunca mostra nomes ou telefones, e só responde sobre o que você já pode ver.' },
         { alvo: '.metas', titulo: 'Meta do mês',
           texto: (p) => `Matrículas feitas, previsão no ritmo das últimas quatro semanas e a meta, ${ehAdmin(p) ? 'por unidade e por frente' : 'por frente e por pessoa'}. O selo diz se deve bater, se está perto ou abaixo do ritmo.` },
@@ -291,6 +293,8 @@
           texto: 'Mostra quantos leads chegam a cada etapa, frente por frente. A etapa com a maior queda ganha um alerta.' },
         { alvo: 'section[aria-labelledby="g-gargalos-t"]', titulo: 'Gargalos',
           texto: 'Tempo médio parado em cada etapa, comparado com o prazo combinado. As barras destacadas estão acima do prazo.' },
+        { alvo: 'section[aria-labelledby="g-turmas-t"]', titulo: 'Turmas complementares',
+          texto: 'Quantas vezes a Fênix, a Aceleração e o Reforço foram indicados, quantas viraram matrícula e quanto isso soma por mês. Também mostra quanto veio de sugestão da IA.' },
         { alvo: 'section[aria-labelledby="g-perdas-t"] [data-acao="alternar-tabela"]', titulo: 'Ver tabela',
           texto: 'Todo gráfico tem a versão em tabela, para conferir os números exatos ou ler com leitor de tela.' },
         { alvo: 'section[aria-labelledby="g-equipe-t"]', titulo: 'Desempenho das equipes',
@@ -393,7 +397,7 @@
     const telaAtual = CRM.S.ui.tela;
     const papel = CRM.D.PAPEIS[p.papel].nome.toLowerCase();
     return `${cabecalho('Guia do CRM')}
-      <h2 id="guia-titulo">Conheça o CRM da MAG</h2>
+      <h2 id="guia-titulo">Conheça o CRMAG</h2>
       <p id="guia-texto">Um passeio pelas partes do sistema, com o que cada uma faz e quando usar. Os capítulos são curtos: faça todos agora ou só o que precisar.</p>
       <p class="guia-quem">Você está vendo como <strong>${esc(p.nome)}</strong>, ${esc(papel)}${ehAdmin(p) ? ' do grupo' : ` do ${esc(nomeUnidade())}`}.${ehGestao(p) ? '' : ' As telas da gerência (Campanhas, Painel, IA e Configurações) entram no guia quando você escolhe Juliana ou Helena em “Ver como”.'}</p>
       <ol class="guia-capitulos">${caps.map((c, i) => {
@@ -445,7 +449,7 @@
       'Arraste um card para a etapa seguinte e use “Desfazer”.',
     ];
     return `${cabecalho('Guia do CRM')}
-      <h2 id="guia-titulo">Pronto, você já conhece o CRM</h2>
+      <h2 id="guia-titulo">Pronto, você já conhece o CRMAG</h2>
       <p id="guia-texto">Para fixar, experimente três coisas:</p>
       <ol class="guia-tarefas">${tarefas.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
       <p class="nota">O Guia continua no alto da tela, ao lado do Roteiro.</p>

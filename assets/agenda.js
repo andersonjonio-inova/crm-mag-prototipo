@@ -45,7 +45,9 @@
   }
 
   /* ---------- Tipos de agendamento ----------
-   * Horários e vagas de exemplo, iguais nas duas unidades. Os reais vêm da agenda de cada unidade.
+   * Horários e vagas de exemplo. Cada tipo só aparece na unidade que oferece a frente
+   * (a visita é do Colégio, em Águas Claras; o diagnóstico é do Curso Seleção, na Asa Norte).
+   * Os horários reais vêm da agenda de cada unidade.
    * horarios: [dia da semana (0 = domingo), hora].
    */
   const TIPOS = {
@@ -61,9 +63,9 @@
       nome: 'Diagnóstico', frente: 'carreiras', etapa: 1, horarios: [[1, 14], [2, 14], [3, 14], [4, 14], [5, 14]], vagas: 3,
       frase: (doA) => `o diagnóstico ${doA}`, convite: () => 'Vamos marcar o diagnóstico!',
     },
-    coordenacao: {
-      nome: 'Conversa com a coordenação', frente: 'selecao', etapa: 1, horarios: [[2, 10], [4, 10]], vagas: 2,
-      frase: () => 'a conversa com a coordenação', convite: () => 'Vamos marcar a conversa com a coordenação!',
+    aulapas: {
+      nome: 'Aula experimental do PAS', frente: 'pas', etapa: 1, horarios: [[3, 16], [6, 10]], vagas: 8,
+      frase: (doA) => `a aula experimental do PAS ${doA}`, convite: (doA) => `Vamos marcar a aula experimental ${doA}!`,
     },
   };
   const VAGAS_PROVA = 30;
@@ -98,7 +100,7 @@
   /* ---------- Reservas ---------- */
 
   // Na primeira vez, cria as reservas de quem já está numa etapa agendada. Os casos com conversa escrita
-  // à mão seguem o que a conversa combinou (Roberto: quinta às 15h; Eduardo: sábado às 9h; Sandra: amanhã às 14h).
+  // à mão seguem o que a conversa combinou (Roberto: quarta às 14h; Eduardo: sábado às 9h; Sandra: amanhã às 14h).
   function garantir() {
     const S = CRM.S;
     if (Array.isArray(S.agenda)) return S.agenda;
@@ -115,7 +117,7 @@
       return null;
     };
     const FIXOS = {
-      'd-roberto': () => proximoDia(4, 15),
+      'd-roberto': () => proximoDia(3, 14),
       'd-eduardo': () => proximoDia(6, 9),
       'd-sandra': () => { const d = new Date(somarDias(inicioDoDia(agora), 1)); d.setHours(14, 0, 0, 0); return d.getTime(); },
     };
@@ -262,7 +264,7 @@
       const fimDia = somarDias(dia, 1);
       // Horários do dia (com as vagas) e as reservas de cada um.
       const mapa = new Map();
-      for (const [kt, T] of Object.entries(TIPOS)) {
+      for (const [kt, T] of Object.entries(TIPOS).filter(([, x]) => D.ofereceFrente(u, x.frente))) {
         horariosEntre(T, dia, fimDia).forEach((ms) => mapa.set(`${kt}|${ms}`, { tipo: kt, inicio: ms, itens: [] }));
       }
       todas.filter((a) => a.inicio >= dia && a.inicio < fimDia).forEach((a) => {
@@ -341,7 +343,7 @@
     const ultimaAberta = f.etapas.length - 2;
     if (n.etapa > 0 && n.etapa >= ultimaAberta - 1) favor.push(`já está em “${f.etapas[n.etapa].nome}”`);
     const r = reservaFutura(n.id);
-    if (r) favor.push(`tem ${TIPOS[r.tipo].nome.toLowerCase()} ${quandoTexto(r.inicio)}`);
+    if (r) favor.push(`tem ${TIPOS[r.tipo].nome.replace(/^\p{Lu}/u, (c) => c.toLowerCase())} ${quandoTexto(r.inicio)}`);
     if (daFamilia && Date.now() - daFamilia.em < 48 * HORA) favor.push(`a família escreveu ${CRM.rel(daFamilia.em)}`);
     if (n.origem === 'Indicação') favor.push('veio por indicação');
     if (n.origem === 'Formulário Prova de Bolsas' && n.etapa <= 1) favor.push('se inscreveu pelo formulário');
