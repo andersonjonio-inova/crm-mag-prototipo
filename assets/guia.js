@@ -130,6 +130,25 @@
       ],
     },
     {
+      id: 'meudia', nome: 'Meu dia', resumo: 'A fila do dia, com o motivo de cada família estar nela.', tela: 'meudia', para: (p) => p.papel !== 'admin',
+      preparar: () => naTela('meudia'),
+      pratica: 'clique no botão da primeira família da lista e resolva o que ela precisa.',
+      passos: [
+        { alvo: '.meudia-resumo', titulo: (p) => (ehGestao(p) ? 'O dia da equipe em uma tela' : 'Seu dia em uma tela'),
+          texto: (p) => (ehGestao(p)
+            ? 'A fila mostra a equipe inteira da unidade: aprovações pendentes, quem espera resposta, a agenda de hoje, os próximos passos e quem está esfriando. Os números levam direto a cada lista.'
+            : 'Ao entrar, o CRM mostra o que fazer hoje, em ordem: quem espera resposta, a agenda de hoje, os próximos passos e quem está esfriando. Os números levam direto a cada lista.') },
+        { alvo: '.meudia-meta', opcional: true, titulo: 'Meta do mês',
+          texto: 'Matrículas feitas, a meta e a previsão no ritmo das últimas quatro semanas. A parte listrada da barra é a previsão; o traço escuro marca a meta.' },
+        { alvo: '#secao-aprovacoes', para: (p) => p.papel === 'manager', opcional: true, titulo: 'Aprovações',
+          texto: 'Pedidos de bolsa ou desconto que a equipe encaminhou. Abra o card para aprovar ou recusar: a decisão fica no registro de auditoria.' },
+        { alvo: () => $('.meudia-secao .tarefa .tarefa-principal'), opcional: true, titulo: 'Por que esta família, e por que agora',
+          texto: 'Cada item diz por que está na lista e, na faixa azul, o que pesa a favor e contra a matrícula. A IA explica; quem decide é você.' },
+        { alvo: () => $('.meudia-secao .tarefa .tarefa-acao'), opcional: true, titulo: 'Um clique para agir',
+          texto: 'O botão leva direto à conversa ou ao card. Quando a família é atendida, ela sai da lista.' },
+      ],
+    },
+    {
       id: 'funil', nome: 'Funil', resumo: 'As frentes, as etapas e o que cada card mostra.', tela: 'funil',
       preparar: prepFunil,
       pratica: 'arraste um card para a etapa seguinte e depois clique em “Desfazer” no aviso que aparece embaixo.',
@@ -189,6 +208,23 @@
       ],
     },
     {
+      id: 'agenda', nome: 'Agenda', resumo: 'Visitas, aulas experimentais e a Prova de Bolsas.', tela: 'agenda',
+      preparar: () => naTela('agenda'),
+      pratica: () => (unidadeAtiva() === 'an'
+        ? 'abra a conversa da Camila, clique em “Simular resposta da família” e depois em “Sugerir resposta”. A IA oferece a vaga de sábado e reserva ao enviar.'
+        : 'numa conversa, quando a família pedir um dia, peça uma sugestão à IA: ela oferece uma vaga desta agenda e reserva ao enviar.'),
+      passos: [
+        { alvo: '.agenda-prova', titulo: 'Prova de Bolsas',
+          texto: 'Data, inscritos e vagas da próxima Prova de Bolsas. Na véspera, às 18h, todos os inscritos recebem as orientações do dia.' },
+        { alvo: '.agenda-semana', titulo: 'A semana da unidade',
+          texto: 'Cada dia mostra os horários de visita, aula experimental, diagnóstico e conversa com a coordenação, com as vagas livres. O nome do tipo está escrito em cada horário; a cor da borda ajuda a achar mais rápido.' },
+        { alvo: () => $('.agenda-reserva'), opcional: true, titulo: 'Reservas e lembretes',
+          texto: 'O nome leva ao card da família. O sino mostra quando sai o lembrete automático da véspera, e “Reservada pela IA” marca o que a IA agendou na conversa.' },
+        { alvo: '.agenda-barra', titulo: 'Semana e filtro',
+          texto: 'Veja a próxima semana ou só as suas reservas. Quando a família pede um dia na conversa, a IA procura a vaga aqui.' },
+      ],
+    },
+    {
       id: 'contatos', nome: 'Contatos', resumo: 'Busca e autorização para receber avisos.', tela: 'contatos',
       preparar: () => naTela('contatos', { buscaContatos: '' }),
       pratica: () => `procure por “${unidadeAtiva() === 'an' ? 'Renata' : 'Patrícia'}”, uma família da outra unidade, e veja que ela não aparece.`,
@@ -221,9 +257,15 @@
           texto: (p) => (ehAdmin(p)
             ? 'Escolha o período e a frente, e veja as duas unidades juntas ou uma de cada vez.'
             : 'Escolha o período e a frente. Os números são só desta unidade.') },
+        { alvo: '[data-acao="abrir-boletim"]', titulo: 'Boletim das 21h',
+          texto: (p) => `Prévia do resumo que ${ehAdmin(p) ? 'a diretoria' : 'a gerência'} recebe no celular todo dia às 21h: números do dia, meta do mês e o que pede atenção. Cada matrícula também avisa na hora.` },
+        { alvo: '.pergunte', titulo: 'Pergunte ao CRM',
+          texto: 'Escreva uma pergunta em português, como “Quantos leads do Turbo chegaram esta semana?”. A resposta traz o número, um gráfico e como foi calculada. Nunca mostra nomes ou telefones, e só responde sobre o que você já pode ver.' },
+        { alvo: '.metas', titulo: 'Meta do mês',
+          texto: (p) => `Matrículas feitas, previsão no ritmo das últimas quatro semanas e a meta, ${ehAdmin(p) ? 'por unidade e por frente' : 'por frente e por pessoa'}. O selo diz se deve bater, se está perto ou abaixo do ritmo.` },
         { alvo: '.alertas-painel', para: ehAdmin, opcional: true, se: () => CRM.S.alertas.some((a) => !a.resolvido), titulo: 'Família repetida entre unidades',
           texto: 'Quando um número cadastrado numa unidade já existe na outra, só a diretoria recebe o aviso, com o telefone mascarado.' },
-        { alvo: '.kpis', titulo: 'Os números do período',
+        { alvo: '.painel-subtitulo + .kpis', titulo: 'Os números do período',
           texto: 'Leads captados, matrículas, conversão e tempo até a matrícula. As setas comparam com o período anterior.' },
         { alvo: 'section[aria-labelledby="g-abandono-t"]', titulo: 'Onde as famílias desistem',
           texto: 'Mostra quantos leads chegam a cada etapa, frente por frente. A etapa com a maior queda ganha um alerta.' },
@@ -236,7 +278,22 @@
       ],
     },
     {
-      id: 'config', nome: 'Configurações', resumo: 'Papéis, funis, regras da IA e auditoria.', tela: 'config', para: ehGestao,
+      id: 'ia', nome: (p) => (ehAdmin(p) ? 'IA' : 'IA da unidade'), resumo: 'Qualidade das sugestões, base de conhecimento e sala de testes.', tela: 'ia', para: ehGestao,
+      preparar: () => naTela('ia'),
+      pratica: 'aprove “Transporte escolar” e teste “Vocês têm transporte escolar?” na sala de testes.',
+      passos: [
+        { alvo: '.ia-qualidade .kpis', titulo: 'Como a IA está indo',
+          texto: 'Quanto das sugestões a equipe envia sem mexer, quantas promessas a IA se recusou a fazer e quantas vezes disse que ia confirmar em vez de inventar.' },
+        { alvo: () => $('.lacuna'), titulo: 'O que a base não sabe',
+          texto: 'A IA agrupa as perguntas que ficaram sem resposta e propõe um texto. Só entra na base quando a gerência aprova, e a aprovação fica no registro de auditoria.' },
+        { alvo: '.sala-testes', titulo: 'Sala de testes',
+          texto: 'Escreva como uma família e veja o que a IA responderia, a regra aplicada e a checagem: até 3 frases, uma pergunta por vez, nenhuma promessa. Nada é enviado.' },
+        { alvo: '.ia-regras', titulo: 'Regras e limites',
+          texto: 'A IA trabalha como copiloto: sugere, e a equipe envia. As regras proíbem prometer bolsa, desconto ou vaga, e o teto de gasto evita surpresa na conta.' },
+      ],
+    },
+    {
+      id: 'config', nome: 'Configurações', resumo: 'Papéis, funis, telas ocultas e auditoria.', tela: 'config', para: ehGestao,
       preparar: () => naTela('config'),
       pratica: 'abra uma frente em “Funis” e confira o prazo de cada etapa.',
       passos: [
@@ -244,8 +301,6 @@
           texto: 'Quatro papéis com permissões claras. Cada cartão lista o que a pessoa pode e o que não pode fazer.' },
         { alvo: 'section[aria-labelledby="cfg-funis"]', titulo: 'Funis por frente',
           texto: 'Etapas, prazo de esfriamento e motivos de perda de cada frente. Abra uma frente para ver os detalhes.' },
-        { alvo: 'section[aria-labelledby="cfg-ia"]', titulo: 'Regras da IA',
-          texto: 'A IA trabalha como copiloto: sugere, e a equipe envia. As regras proíbem prometer bolsa, desconto ou vaga, e o teto de gasto evita surpresa na conta.' },
         { alvo: 'section[aria-labelledby="cfg-aud"]', titulo: 'Registro de auditoria',
           texto: 'Transferências, aprovações, cadastros e campanhas ficam registrados com quem fez, o quê e quando.' },
       ],
@@ -320,7 +375,7 @@
     return `${cabecalho('Guia do CRM')}
       <h2 id="guia-titulo">Conheça o CRM da MAG</h2>
       <p id="guia-texto">Um passeio pelas partes do sistema, com o que cada uma faz e quando usar. Os capítulos são curtos: faça todos agora ou só o que precisar.</p>
-      <p class="guia-quem">Você está vendo como <strong>${esc(p.nome)}</strong>, ${esc(papel)}${ehAdmin(p) ? ' do grupo' : ` do ${esc(nomeUnidade())}`}.${ehGestao(p) ? '' : ' As telas da gerência (Campanhas, Painel e Configurações) entram no guia quando você escolhe Juliana ou Helena em “Ver como”.'}</p>
+      <p class="guia-quem">Você está vendo como <strong>${esc(p.nome)}</strong>, ${esc(papel)}${ehAdmin(p) ? ' do grupo' : ` do ${esc(nomeUnidade())}`}.${ehGestao(p) ? '' : ' As telas da gerência (Campanhas, Painel, IA e Configurações) entram no guia quando você escolhe Juliana ou Helena em “Ver como”.'}</p>
       <ol class="guia-capitulos">${caps.map((c, i) => {
         const feito = progresso.concluidos.includes(c.id);
         return `<li><button type="button" class="guia-cap ${feito ? 'feito' : ''}" data-guia="capitulo" data-i="${i}">
@@ -360,10 +415,14 @@
 
   function htmlFinal() {
     const p = perfil();
-    const tarefas = [
+    const tarefas = ehGestao(p) ? [
+      'No Painel, pergunte “Vamos bater a meta do mês?” e abra “Como calculei”.',
+      `Em ${ehAdmin(p) ? 'IA' : 'IA da unidade'}, aprove uma resposta para a base e teste na sala de testes.`,
+      'Abra o Boletim das 21h e veja o que pede atenção hoje.',
+    ] : [
+      'Em Meu dia, resolva a primeira família da lista.',
+      unidadeAtiva() === 'an' ? 'Na conversa da Camila, deixe a IA reservar a aula experimental e confira na Agenda.' : 'Abra uma conversa e peça uma sugestão à IA.',
       'Arraste um card para a etapa seguinte e use “Desfazer”.',
-      'Abra uma conversa e peça uma sugestão à IA.',
-      ehGestao(p) ? 'Abra o rascunho de campanha e confira quem fica de fora.' : 'Cadastre um contato com os quatro campos.',
     ];
     return `${cabecalho('Guia do CRM')}
       <h2 id="guia-titulo">Pronto, você já conhece o CRM</h2>

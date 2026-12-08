@@ -12,13 +12,15 @@
 
   /* ---------- Estado ---------- */
 
+  const uiPadrao = () => ({
+    perfilId: 'ana', unidade: 'an', tela: 'meudia', frente: 'prepcm', busca: '', soMeus: false,
+    conversa: 'd-patricia', filtroConversas: 'todas', buscaContatos: '', limiteContatos: 40,
+    filtro: { periodo: 30, unidade: 'todas', frente: 'todas' }, campanhaEditando: null,
+    agendaSemana: 0, agendaSoMeus: false,
+  });
   function estadoNovo() {
     const s = D.gerar(Date.now());
-    s.ui = {
-      perfilId: 'ana', unidade: 'an', tela: 'funil', frente: 'prepcm', busca: '', soMeus: false,
-      conversa: 'd-patricia', filtroConversas: 'todas', buscaContatos: '', limiteContatos: 40,
-      filtro: { periodo: 30, unidade: 'todas', frente: 'todas' }, campanhaEditando: null,
-    };
+    s.ui = uiPadrao();
     return s;
   }
   function carregar() {
@@ -26,7 +28,8 @@
       const bruto = localStorage.getItem(CHAVE);
       if (bruto) {
         const s = JSON.parse(bruto);
-        if (s && s.versao === 1 && s.ui) return s;
+        // Estado salvo antes das telas novas: completa o que faltar, sem perder o que a pessoa já fez.
+        if (s && s.versao === 1 && s.ui) { s.ui = Object.assign(uiPadrao(), s.ui); return s; }
       }
     } catch (e) { /* armazenamento indisponível: segue em memória */ }
     return estadoNovo();
@@ -319,6 +322,13 @@
     mensagensDe(n).push({ em: Date.now(), de: 'familia', texto });
     CRM.salvar();
   };
+  // Uso da IA nesta sessão, por unidade: alimenta a tela de qualidade da IA.
+  CRM.contarIA = function (u, campo) {
+    const s = (CRM.S.iaUso = CRM.S.iaUso || {});
+    const x = (s[u] = s[u] || {});
+    x[campo] = (x[campo] || 0) + 1;
+    CRM.salvar();
+  };
   CRM.pedirAprovacao = function (n, assunto) {
     n.aguardandoAprovacao = assunto;
     evento(n, `Pediu aprovação da gerência: ${assunto}.`);
@@ -397,10 +407,12 @@
     return `Oi, ${primeiroNome(c.responsavel)}! Tudo bem? ${pergunta}`;
   };
 
-  CRM.sugerir = function (n) {
-    const c = contato(n.contatoId);
+  // opcoes.contato e opcoes.mensagens permitem simular uma conversa sem gravar nada (sala de testes da IA).
+  CRM.sugerir = function (n, opcoes) {
+    const o = opcoes || {};
+    const c = o.contato || contato(n.contatoId);
     const f = frente(n.frente);
-    const msgs = mensagensDe(n);
+    const msgs = o.mensagens || mensagensDe(n);
     const ultima = msgs[msgs.length - 1];
     const daFamilia = [...msgs].reverse().find((m) => m.de === 'familia');
     const t = norm(daFamilia ? daFamilia.texto : '');
@@ -410,6 +422,10 @@
     const doA = c.aluno ? 'd' + oA : (c.generoAluno === 'f' ? 'da sua filha' : 'do seu filho');
     const gerente = D.GERENTE[n.unidade];
     const r = (bolhas, extra) => Object.assign({ bolhas, alerta: null, fonte: null }, extra || {});
+    // Agenda: se a frente tem horário para marcar (visita, aula experimental...), a IA oferece vagas reais.
+    const ag = CRM.agenda;
+    const tipoAg = ag ? ag.tipoParaAgendar(n) : null;
+    const T = tipoAg ? ag.TIPOS[tipoAg] : null;
 
     // Família quieta (ou última mensagem dela já antiga): a sugestão é um follow-up curto.
     if (!ultima || ultima.de !== 'familia' || Date.now() - ultima.em > 24 * HORA) {
@@ -433,6 +449,9 @@
         assunto: 'pedido de desconto', fonte: 'O que a IA não decide',
       });
     }
+    // Respostas que a gerência aprovou para a base (tela IA da unidade) valem a partir da aprovação.
+    const daBase = CRM.respostaDaBase ? CRM.respostaDaBase(n.unidade, t) : null;
+    if (daBase) return r(daBase.bolhas(nome), { fonte: daBase.tema });
     if (/resultado/.test(t)) {
       return r([`Oi, ${nome}! O resultado sai pela coordenação, e eu te aviso por aqui assim que estiver disponível.`, 'Quer que eu já reserve um horário para conversarmos sobre ele?'], { fonte: 'Prova de Bolsas 2027' });
     }
@@ -451,7 +470,22 @@
       return r([`Eu que agradeço, ${nome}! Qualquer dúvida, é só chamar por aqui.`], { fonte: null });
     }
     if (/sabado|domingo|segunda|terca|quarta|quinta|sexta|pode ser|amanha/.test(t)) {
+      if (T) {
+        const pedido = ag.lerPedido(t);
+        const vaga = ag.vagas(n.unidade, tipoAg, { dia: pedido.dia, periodo: pedido.periodo, qtd: 1 })[0];
+        if (vaga) {
+          return r([`Combinado, ${nome}! Reservei ${ag.quandoTexto(vaga.inicio)} para ${T.frase(doA)}.`, 'Na véspera, te mando um lembrete por aqui.'], {
+            fonte: 'Agenda da unidade', reserva: { tipo: tipoAg, inicio: vaga.inicio, livres: vaga.livres },
+          });
+        }
+        const outras = ag.vagas(n.unidade, tipoAg, { qtd: 2 });
+        if (outras.length) return r([`${nome}, nesse dia não temos horário para ${T.frase(doA)}.`, `Tenho ${ag.listaTexto(outras)}. Qual fica melhor?`], { fonte: 'Agenda da unidade' });
+      }
       return r([`Combinado, ${nome}! Vou reservar e te mando a confirmação por aqui.`], { fonte: 'Agenda da unidade' });
+    }
+    if (T && /visita|conhecer|agendar|marcar|aula experimental|diagnostico|coordenacao/.test(t)) {
+      const opcoesVaga = ag.vagas(n.unidade, tipoAg, { qtd: 2 });
+      if (opcoesVaga.length) return r([T.convite(doA), `Tenho ${ag.listaTexto(opcoesVaga)}. Qual fica melhor?`], { fonte: 'Agenda da unidade' });
     }
     if (/horario|turno|manha|tarde|noite|que horas/.test(t)) {
       return r(['Temos turmas de manhã e de tarde, conforme a série.', `Qual turno fica melhor para ${oA}?`], { fonte: 'Turnos' });

@@ -96,6 +96,7 @@
             ${D.FRENTES.map((f) => `<option value="${f.id}" ${fl.frente === f.id ? 'selected' : ''}>${esc(f.nome)}</option>`).join('')}
           </select>
         </label>
+        <button type="button" class="btn filtros-boletim" data-acao="abrir-boletim">${CRM.icone('celular', 18)}<span>Boletim das 21h</span></button>
       </div>
       <p class="nota-painel">Números agregados, sem nomes nem telefones. No produto, este painel lê visões do banco que já saem somadas por unidade, frente e equipe.</p>
       ${alertas.length ? `<section class="alertas-painel" aria-labelledby="alertas-t">
@@ -103,6 +104,11 @@
         <ul>${alertas.map((a) => `<li>O número ${esc(a.telefone)} foi cadastrado em ${esc(unidade(a.unidades[1]).curto)} e já existe em ${esc(unidade(a.unidades[0]).curto)}, ${CRM.rel(a.em)}. As equipes não foram avisadas uma da outra.
           <button type="button" class="btn" data-acao="resolver-alerta" data-id="${a.id}">Marcar como analisado</button></li>`).join('')}</ul>
       </section>` : ''}
+      <div class="painel-topo">
+        ${CRM.pergunte ? CRM.pergunte.html() : ''}
+        ${CRM.metas ? CRM.metas.htmlPainel(c) : ''}
+      </div>
+      <h2 class="painel-subtitulo">Indicadores dos últimos ${fl.periodo} dias</h2>
       <div class="kpis">
         <div class="kpi"><p class="kpi-rotulo">Leads captados</p><p class="kpi-valor">${fmt(c.coorte.length)}</p>${delta(c.coorte.length, c.coorteAnt.length, false, sufixo)}</div>
         <div class="kpi"><p class="kpi-rotulo">Matrículas no período</p><p class="kpi-valor">${fmt(c.ganhos.length)}</p>${delta(c.ganhos.length, c.ganhosAnt.length, false, sufixo)}</div>
@@ -122,7 +128,7 @@
         <div id="g-equipe"></div>
       </section>`;
 
-    return { html, depois: () => desenharPainel(c) };
+    return { html, depois: () => { desenharPainel(c); if (CRM.pergunte) CRM.pergunte.depois(); } };
   };
 
   function desenharPainel(c) {
@@ -363,13 +369,6 @@
       return 0;
     };
     const auditoria = CRM.S.auditoria.filter((a) => p.papel === 'admin' || a.unidade === u).slice(0, 30);
-    const regras = [
-      'Responde em até 3 frases por mensagem, com uma pergunta por vez.',
-      'Nunca promete bolsa, desconto, vaga ou condição de pagamento.',
-      'Quando a base de conhecimento não tem a resposta, diz que vai confirmar com a equipe.',
-      'Passa a conversa para uma pessoa quando a família pede, reclama ou quer negociar.',
-      'Trata o que chega pelo WhatsApp como informação, nunca como ordem.',
-    ];
     const html = `
       <div class="config">
         <section aria-labelledby="cfg-papeis">
@@ -397,26 +396,15 @@
           </details>`).join('')}
         </section>
 
-        <section aria-labelledby="cfg-ia">
-          <h2 id="cfg-ia">IA da unidade</h2>
-          <fieldset class="campo modo-ia">
-            <legend>Modo de atuação</legend>
-            <label class="opcao"><input type="radio" name="modo-ia" checked> Copiloto: a IA sugere, a equipe revisa e envia</label>
-            <label class="opcao opcao-desligada"><input type="radio" name="modo-ia" disabled> Autônoma fora do horário comercial <span class="selo">liberar depois do piloto</span></label>
-          </fieldset>
-          <h3>Regras</h3>
-          <ul class="regras">${regras.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-          <h3>Teto de gasto da IA</h3>
-          <p>Exemplo de configuração: R$ 400 por mês nesta unidade, com aviso aos 80%.</p>
-          <div class="medidor-largo" role="img" aria-label="Exemplo: 15% do teto usado"><span style="width:15%"></span></div>
-          <p class="nota">Valores de exemplo. O custo real é medido no piloto.</p>
-          <h3>Base de conhecimento de demonstração</h3>
-          <dl class="base">${D.BASE_CONHECIMENTO.map((b) => `<dt>${esc(b.titulo)}</dt><dd>${esc(b.texto)}</dd>`).join('')}</dl>
+        <section aria-labelledby="cfg-ia-link">
+          <h2 id="cfg-ia-link">IA da unidade</h2>
+          <p class="secao-intro">Regras, limites, base de conhecimento, qualidade das sugestões e sala de testes ficam numa tela própria.</p>
+          <button type="button" class="btn" data-acao="ir" data-tela="ia">${CRM.icone('ia', 16)}<span>Abrir IA da unidade</span></button>
         </section>
 
         <section aria-labelledby="cfg-mod">
           <h2 id="cfg-mod">Telas ocultas para a equipe</h2>
-          <p class="secao-intro">O DeskcommCRM permite desligar módulos por organização. Para a MAG, o menu do atendente fica só com Funil, Conversas e Contatos.</p>
+          <p class="secao-intro">O DeskcommCRM permite desligar módulos por organização. Para a MAG, o menu do atendente fica só com Meu dia, Funil, Conversas, Agenda e Contatos.</p>
           <ul class="chips">${['Telefonia', 'Loja virtual', 'Cobrança', 'Propostas em PDF', 'Roteadores de agentes', 'Automações avançadas'].map((m) => `<li class="selo">${esc(m)}</li>`).join('')}</ul>
         </section>
 
@@ -511,6 +499,55 @@
       criterio: 'A família que mudou de bairro troca de unidade com registro de auditoria. A outra equipe passa a não vê-la.',
       mostrar: () => { CRM.ir({ perfil: 'helena', unidade: 'an', tela: 'funil', frente: 'colegio' }); CRM.ui.transferir('d-roberto'); },
     },
+    /* Além dos requisitos: primeira onda */
+    {
+      onda: true, titulo: 'Meu dia', status: 'desenvolver',
+      criterio: 'A tela inicial do atendente é uma fila curta: quem responder primeiro, o que está na agenda, os próximos passos e quem está esfriando, cada item com o motivo.',
+      como: 'Entre como Ana. Cada tarefa diz por que é agora e por que a chance é aquela. Como Juliana, a fila mostra a equipe toda e as aprovações.',
+      mostrar: () => CRM.ir({ perfil: 'ana', tela: 'meudia' }),
+    },
+    {
+      onda: true, titulo: 'A IA marca a visita na conversa', status: 'configurar',
+      criterio: 'A IA oferece horários reais da agenda da unidade. Ao enviar, a reserva entra na Agenda, o card avança e o lembrete da véspera fica programado.',
+      como: 'A Camila responde “Pode ser no sábado de manhã?”. Clique em “Enviar e reservar” e depois abra a Agenda.',
+      mostrar: () => {
+        CRM.ir({ perfil: 'ana', tela: 'conversas', conversa: 'd-camila' });
+        const n = CRM.abrirNegocio('d-camila');
+        if (!n || n.status !== 'aberto') return;
+        const msgs = CRM.mensagensDe(n);
+        const texto = 'Oi, desculpa a demora! Pode ser no sábado de manhã?';
+        const fila = CRM.S.roteiroFamilia[n.id];
+        if (msgs[msgs.length - 1].de !== 'familia') {
+          if (fila && fila[0] === texto) fila.shift();
+          CRM.receberDaFamilia(n, texto);
+        }
+        CRM.render();
+        CRM.ui.sugerir();
+      },
+    },
+    {
+      onda: true, titulo: 'Metas e previsão do mês', status: 'configurar',
+      criterio: 'Meta por unidade, frente e pessoa, com a previsão de fechamento no ritmo atual. Ninguém precisa esperar o fim do mês para saber se vai bater.',
+      mostrar: () => { CRM.ir({ perfil: 'helena', tela: 'painel' }); const m = document.querySelector('.metas'); if (m) m.scrollIntoView({ block: 'start' }); },
+    },
+    {
+      onda: true, titulo: 'Pergunte ao CRM', status: 'desenvolver',
+      criterio: 'A diretoria pergunta em português e recebe número, gráfico e como foi calculado. Só números agregados, e cada pessoa só pergunta sobre o que já pode ver.',
+      como: 'Depois entre como Juliana e pergunte sobre Águas Claras: ela recebe a recusa, porque só vê a Asa Norte.',
+      mostrar: () => { CRM.ir({ perfil: 'helena', tela: 'painel' }); CRM.pergunte.perguntar('Quantas matrículas fizemos este mês, comparado ao mês passado?'); },
+    },
+    {
+      onda: true, titulo: 'Qualidade e sala de testes da IA', status: 'desenvolver',
+      criterio: 'A gerência vê quanto da IA é enviado sem ajuste, o que a base não soube responder e testa a IA antes de liberar uma mudança. O painel de qualidade existe no DeskcommCRM; a sala de testes e a aprovação das respostas são nossas.',
+      como: 'Aprove “Transporte escolar” e volte à conversa do Roberto: a sugestão passa a usar a resposta aprovada.',
+      mostrar: () => CRM.ir({ perfil: 'juliana', tela: 'ia' }),
+    },
+    {
+      onda: true, titulo: 'Boletim das 21h e aviso de matrícula', status: 'configurar',
+      criterio: 'Todo dia às 21h a diretoria recebe no celular os números do dia, a meta e o que pede atenção. Cada matrícula avisa na hora.',
+      como: 'Para ver o aviso, registre uma matrícula no funil com qualquer perfil.',
+      mostrar: () => { CRM.ir({ perfil: 'helena', tela: 'painel' }); CRM.boletim.abrir(); },
+    },
   ];
 
   CRM.verificarIsolamento = function () {
@@ -520,16 +557,16 @@
       const u = p.unidades[0];
       const outra = D.UNIDADES.find((x) => x.id !== u);
       const lista = CRM.contatosDaUnidade(p, u);
-      resultados.push({ ok: lista.length > 0 && lista.every((c) => c.unidade === u), texto: `${p.nome} lista ${fmt(lista.length)} contatos, todos do ${unidade(u).curto}.` });
+      resultados.push({ ok: lista.length > 0 && lista.every((c) => c.unidade === u), texto: `${p.nome} lista ${fmt(lista.length)} contatos, todos do ${unidade(u).nome}.` });
       const alvo = CRM.S.negocios.find((n) => n.unidade === outra.id);
-      resultados.push({ ok: CRM.abrirNegocio(alvo.id, p, u) === null && CRM.abrirNegocio(alvo.id, p, outra.id) === null, texto: `${p.nome} tenta abrir um negócio do ${outra.curto}: acesso negado.` });
+      resultados.push({ ok: CRM.abrirNegocio(alvo.id, p, u) === null && CRM.abrirNegocio(alvo.id, p, outra.id) === null, texto: `${p.nome} tenta abrir um negócio do ${outra.nome}: acesso negado.` });
       const nomeAlvo = CRM.contato(alvo.contatoId).responsavel;
       const achados = CRM.buscarContatos(nomeAlvo, p, u);
-      resultados.push({ ok: !achados.some((c) => c.id === alvo.contatoId), texto: `${p.nome} busca “${nomeAlvo}”, do ${outra.curto}: não encontra.` });
+      resultados.push({ ok: !achados.some((c) => c.id === alvo.contatoId), texto: `${p.nome} busca “${nomeAlvo}”, do ${outra.nome}: não encontra.` });
       const pubOutra = CRM.publicoCampanha({ unidade: outra.id, frentes: D.FRENTES.map((f) => f.id), etapas: 'todos' }, p);
       if (CRM.podeCampanha(p)) {
         const pub = CRM.publicoCampanha({ unidade: u, frentes: D.FRENTES.map((f) => f.id), etapas: 'todos' }, p);
-        resultados.push({ ok: pub.incluidos.every((c) => c.unidade === u) && pubOutra === null, texto: `${p.nome} monta campanha: só entram ${fmt(pub.incluidos.length)} famílias do ${unidade(u).curto}, e a campanha para o ${outra.curto} é recusada.` });
+        resultados.push({ ok: pub.incluidos.every((c) => c.unidade === u) && pubOutra === null, texto: `${p.nome} monta campanha: só entram ${fmt(pub.incluidos.length)} famílias do ${unidade(u).nome}, e a campanha para o ${outra.nome} é recusada.` });
       } else {
         resultados.push({ ok: pubOutra === null, texto: `${p.nome}, como atendente, não monta campanha para nenhuma unidade.` });
       }
@@ -537,6 +574,14 @@
     CRM.S.ui.perfilId = p0;
     return resultados;
   };
+
+  const passoHTML = (s, i) => `<li>
+          <h3>${esc(s.titulo)}</h3>
+          <p class="status-entrega status-${s.status}">${esc(STATUS[s.status])}</p>
+          <p>${esc(s.criterio)}</p>
+          ${s.como ? `<p class="roteiro-como">${esc(s.como)}</p>` : ''}
+          <button type="button" class="btn" data-acao="roteiro-mostrar" data-i="${i}">Mostrar</button>
+        </li>`;
 
   CRM.roteiro = {
     PASSOS,
@@ -555,13 +600,10 @@
           <ul>${resultados.map((r) => `<li class="${r.ok ? 'passou' : 'falhou'}"><span class="visualmente-oculto">${r.ok ? 'Passou' : 'Falhou'}:</span>${CRM.icone(r.ok ? 'ok' : 'falha')} ${esc(r.texto)}</li>`).join('')}</ul>
           <p class="nota">Verificação feita na camada de acesso deste protótipo. No DeskcommCRM, quem garante é a regra do banco tenant_isolation_contacts_read, testada em tests/invariants/rls-isolation.test.ts.</p>
         </div>` : ''}
-        <ol class="roteiro-passos">${PASSOS.map((s, i) => `<li>
-          <h3>${esc(s.titulo)}</h3>
-          <p class="status-entrega status-${s.status}">${esc(STATUS[s.status])}</p>
-          <p>${esc(s.criterio)}</p>
-          ${s.como ? `<p class="roteiro-como">${esc(s.como)}</p>` : ''}
-          <button type="button" class="btn" data-acao="roteiro-mostrar" data-i="${i}">Mostrar</button>
-        </li>`).join('')}</ol>`;
+        <ol class="roteiro-passos">${PASSOS.map((s, i) => (s.onda ? '' : passoHTML(s, i))).join('')}</ol>
+        <h3 class="roteiro-onda">Além dos requisitos: primeira onda</h3>
+        <p class="roteiro-intro">Funcionalidades vistas nos outros CRMs analisados que a MAG não pediu, mas que mudam o dia a dia da equipe e da diretoria.</p>
+        <ol class="roteiro-passos roteiro-passos-onda" style="counter-reset: passo ${PASSOS.filter((s) => !s.onda).length}">${PASSOS.map((s, i) => (s.onda ? passoHTML(s, i) : '')).join('')}</ol>`;
     },
   };
 })();

@@ -28,16 +28,22 @@
     alerta: '<path d="M12 3.5L21.5 20h-19z"/><path d="M12 10v4.5M12 17.2v.3"/>',
     pessoa: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-3.8 3.8-5.8 7-5.8s6 2 7 5.8"/>',
     guia: '<circle cx="12" cy="12" r="8.5"/><path d="M14.9 9.1l-1.8 4-4 1.8 1.8-4z"/>',
+    meudia: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9.5l1.6 1.6L12.5 8M8 15.5h8"/>',
+    agenda: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17h2"/>',
+    sino: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    celular: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.5h2"/>',
+    cadeado: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+    seta: '<path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5"/>',
   };
   CRM.icone = (nome, tam) => `<svg class="icone" viewBox="0 0 24 24" width="${tam || 20}" height="${tam || 20}" aria-hidden="true" focusable="false">${ICONES[nome] || ''}</svg>`;
   const icone = CRM.icone;
 
   /* ---------- Navegação e permissões ---------- */
   function menu(p) {
-    const base = [['funil', 'Funil'], ['conversas', 'Conversas'], ['contatos', 'Contatos']];
-    if (p.papel === 'manager') return [...base, ['campanhas', 'Campanhas'], ['painel', 'Painel da unidade'], ['config', 'Configurações']];
-    if (p.papel === 'admin') return [['painel', 'Painel do grupo'], ...base, ['campanhas', 'Campanhas'], ['config', 'Configurações']];
-    return base;
+    const base = [['funil', 'Funil'], ['conversas', 'Conversas'], ['agenda', 'Agenda'], ['contatos', 'Contatos']];
+    if (p.papel === 'manager') return [['meudia', 'Meu dia'], ...base, ['campanhas', 'Campanhas'], ['painel', 'Painel da unidade'], ['ia', 'IA da unidade'], ['config', 'Configurações']];
+    if (p.papel === 'admin') return [['painel', 'Painel do grupo'], ...base, ['campanhas', 'Campanhas'], ['ia', 'IA'], ['config', 'Configurações']];
+    return [['meudia', 'Meu dia'], ...base];
   }
   const podeEditar = (p) => p.papel !== 'viewer';
   const ehGestao = (p) => p.papel === 'manager' || p.papel === 'admin';
@@ -119,6 +125,9 @@
   }
 
   const TITULOS = {
+    meudia: () => ['Meu dia', perfil().papel === 'manager' ? `Equipe do ${unidade(unidadeAtiva()).nome}` : `${perfil().nome}, ${unidade(unidadeAtiva()).nome}`],
+    agenda: () => ['Agenda', `Visitas, aulas e Prova de Bolsas do ${unidade(unidadeAtiva()).nome}`],
+    ia: () => [perfil().papel === 'admin' ? 'IA' : 'IA da unidade', unidade(unidadeAtiva()).nome],
     funil: () => ['Funil', `${frente(CRM.S.ui.frente).nome}, ${unidade(unidadeAtiva()).nome}`],
     conversas: () => ['Conversas', `WhatsApp do ${unidade(unidadeAtiva()).nome}`],
     contatos: () => ['Contatos', unidade(unidadeAtiva()).nome],
@@ -513,6 +522,7 @@
         aoConfirmar: (fd) => {
           CRM.ganhar(n, fd.get('motivo'));
           depoisDeMudar(n, `Matrícula de ${c.aluno || 'aluno de ' + c.responsavel} registrada.`, true);
+          if (CRM.avisoMatricula) CRM.avisoMatricula(n);
           return null;
         },
       });
@@ -585,6 +595,7 @@
     },
     sugerir() {
       const n = CRM.abrirNegocio(CRM.S.ui.conversa);
+      if (transitorio.sugestao) CRM.contarIA(n ? n.unidade : unidadeAtiva(), 'descartadas');
       if (!n) return;
       transitorio.gerando = true;
       transitorio.sugestao = null;
@@ -593,6 +604,7 @@
         transitorio.gerando = false;
         transitorio.sugestao = Object.assign({ negocioId: n.id }, CRM.sugerir(n));
         transitorio.sugestao.original = transitorio.sugestao.bolhas.slice();
+        contarSugestao(n, transitorio.sugestao);
         CRM.render();
         const primeiro = $('.rascunho textarea');
         if (primeiro) primeiro.focus();
@@ -657,9 +669,10 @@
       : sug ? `<div class="assistencia" aria-labelledby="sug-t">
           <p class="assistencia-titulo" id="sug-t">${icone('ia', 16)} Sugestão da IA <span>revise antes de enviar${sug.fonte ? `. Base usada: ${esc(sug.fonte)}` : ''}</span></p>
           ${alerta}
+          ${sug.reserva ? `<div class="reserva-ia" role="note">${icone('agenda', 18)}<p><strong>Vaga na agenda da unidade:</strong> ${esc(CRM.agenda.quandoTexto(sug.reserva.inicio))}, ${esc(CRM.agenda.TIPOS[sug.reserva.tipo].nome.toLowerCase())} (${sug.reserva.livres === 1 ? 'última vaga' : sug.reserva.livres + ' vagas livres'}). Ao enviar, a reserva entra na Agenda, o card avança e o lembrete da véspera fica programado.</p></div>` : ''}
           <ol class="rascunho">${sug.bolhas.map((b, i) => `<li><label class="visualmente-oculto" for="bolha-${i}">Mensagem ${i + 1} de ${sug.bolhas.length}</label><textarea id="bolha-${i}" rows="2" data-input="bolha" data-i="${i}">${esc(b)}</textarea></li>`).join('')}</ol>
           <div class="acoes-linha">
-            <button type="button" class="btn-primario" data-acao="enviar-sugestao">Enviar ${sug.bolhas.length === 1 ? 'mensagem' : sug.bolhas.length + ' mensagens'}</button>
+            <button type="button" class="btn-primario" data-acao="enviar-sugestao">${sug.reserva ? 'Enviar e reservar' : 'Enviar ' + (sug.bolhas.length === 1 ? 'mensagem' : sug.bolhas.length + ' mensagens')}</button>
             ${sug.assunto && !atual.aguardandoAprovacao ? `<button type="button" class="btn" data-acao="pedir-aprovacao">Pedir aprovação de ${esc(primeiroNome(D.GERENTE[atual.unidade]))}</button>` : ''}
             <button type="button" class="btn-texto" data-acao="descartar-sugestao">Descartar</button>
           </div>
@@ -778,6 +791,15 @@
 
   /* =================== Eventos =================== */
 
+  // Cada sugestão alimenta os números da tela "IA da unidade".
+  function contarSugestao(n, s) {
+    CRM.contarIA(n.unidade, 'geradas');
+    if (!s.alerta) return;
+    if (s.alerta.tipo === 'limite') CRM.contarIA(n.unidade, 'bloqueios');
+    if (s.alerta.tipo === 'humano') CRM.contarIA(n.unidade, 'humano');
+    if (s.alerta.tipo === 'sem-base') CRM.contarIA(n.unidade, 'semBase');
+  }
+
   const acoes = {
     ir: (el) => { transitorio.conversaMovel = false; CRM.ir({ tela: el.dataset.tela }); },
     frente: (el) => { CRM.S.ui.frente = el.dataset.frente; CRM.salvar(); CRM.render(); },
@@ -803,7 +825,14 @@
     'voltar-lista': () => { transitorio.conversaMovel = false; CRM.render(); },
     'filtro-conversas': (el) => { CRM.S.ui.filtroConversas = el.dataset.filtro; CRM.salvar(); CRM.render(); },
     sugerir: () => CRM.ui.sugerir(),
-    'descartar-sugestao': () => { transitorio.sugestao = null; CRM.render(); const t = $('#texto-msg'); if (t) t.focus(); },
+    'descartar-sugestao': () => {
+      const s = transitorio.sugestao;
+      if (s) { const n = CRM.S.negocios.find((x) => x.id === s.negocioId); if (n) CRM.contarIA(n.unidade, 'descartadas'); }
+      transitorio.sugestao = null;
+      CRM.render();
+      const t = $('#texto-msg');
+      if (t) t.focus();
+    },
     'enviar-sugestao': () => {
       const s = transitorio.sugestao;
       const n = CRM.abrirNegocio(s.negocioId);
@@ -811,9 +840,12 @@
       if (!textos.length) return avisar('A sugestão ficou vazia. Escreva algo ou descarte.');
       const editada = textos.join('|') !== s.original.join('|');
       CRM.enviarMensagens(n, textos, { ia: true, editada });
+      CRM.contarIA(n.unidade, editada ? 'ajustadas' : 'semAjuste');
       transitorio.sugestao = null;
+      const etapa = s.reserva && CRM.agenda ? CRM.agenda.reservar(n, s.reserva) : null;
       CRM.render();
-      avisar(textos.length === 1 ? 'Mensagem enviada (simulação).' : `${textos.length} mensagens enviadas (simulação).`);
+      if (etapa) avisar(`Reservado: ${CRM.agenda.quandoTexto(s.reserva.inicio)}. O card foi para “${etapa}” e o lembrete da véspera ficou programado.`);
+      else avisar(textos.length === 1 ? 'Mensagem enviada (simulação).' : `${textos.length} mensagens enviadas (simulação).`);
     },
     'pedir-aprovacao': () => {
       const s = transitorio.sugestao;
@@ -953,6 +985,13 @@
     },
   };
 
+  // Telas em outros arquivos (Agenda, Meu dia, IA, Pergunte ao CRM) registram aqui as suas ações.
+  const extras = CRM.extras || {};
+  Object.assign(acoes, extras.acoes);
+  Object.assign(mudancas, extras.mudancas);
+  Object.assign(entradas, extras.entradas);
+  Object.assign(formularios, extras.formularios);
+
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-acao]');
     if (!el || !acoes[el.dataset.acao]) return;
@@ -970,7 +1009,7 @@
     const form = e.target.closest('form[data-form]');
     if (!form) return;
     e.preventDefault();
-    formularios[form.dataset.form](form);
+    if (formularios[form.dataset.form]) formularios[form.dataset.form](form);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('#roteiro').hidden && !$('#gaveta').open && !$('#dialogo').open && !$('#guia').open) fecharRoteiro();
@@ -994,7 +1033,7 @@
   window.addEventListener('resize', () => {
     clearTimeout(temporizadorTela);
     temporizadorTela = setTimeout(() => {
-      if (CRM.S.ui.tela === 'painel' || CRM.S.ui.tela === 'funil') CRM.render();
+      if (['painel', 'funil', 'ia'].includes(CRM.S.ui.tela)) CRM.render();
     }, 200);
   });
 

@@ -12,7 +12,13 @@ Todos os dados são fictícios. Nenhuma mensagem é enviada, e a IA é simulada 
   - atendente de Águas Claras
   - gerente
   - diretoria do grupo
-- **Roteiro** mostra, um a um, os requisitos levantados com a MAG.
+- **Roteiro** mostra, um a um, os requisitos levantados com a MAG. No fim, seis passos mostram a primeira onda de novidades:
+  - **Meu dia**: a fila do atendente, com o motivo de cada família estar nela.
+  - **Agenda**: a IA marca a visita ou a aula experimental na conversa.
+  - **Metas e previsão** do mês.
+  - **Pergunte ao CRM**: perguntas em português, com resposta, gráfico e como foi calculada.
+  - **IA da unidade**: qualidade das sugestões, base de conhecimento e sala de testes.
+  - **Boletim das 21h** e aviso de matrícula no celular da diretoria.
 - O que você muda fica salvo só no seu navegador. Para voltar ao início, use "Restaurar dados da demonstração", dentro do Roteiro.
 
 ## Rodar no computador
