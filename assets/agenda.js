@@ -203,11 +203,12 @@
     const T = TIPOS[pedido.tipo];
     const f = frente(n.frente);
     garantir();
-    if (n.etapa !== T.etapa) CRM.mover(n, T.etapa);
+    // A mudança de etapa e a reserva entram na linha do tempo com o selo da IA.
+    if (n.etapa !== T.etapa && CRM.mover(n, T.etapa)) n.historico[n.historico.length - 1].ia = true;
     CRM.S.agenda.push({ id: 'ag-' + n.id + '-' + Date.now().toString(36), negocioId: n.id, unidade: n.unidade, tipo: pedido.tipo, inicio: pedido.inicio, criadoEm: Date.now(), porIA: true });
     ajustarProximo(n, pedido.inicio);
     CRM.mensagensDe(n).push({ em: Date.now() + 10, de: 'sistema', texto: `${T.nome}: ${quandoTexto(pedido.inicio)}. Lembrete automático na véspera, às 18h.` });
-    CRM.evento(n, `${T.nome} reservada pela sugestão da IA para ${quandoTexto(pedido.inicio)}.`);
+    CRM.evento(n, `${T.nome} reservada pela sugestão da IA para ${quandoTexto(pedido.inicio)}.`, { origem: 'ia' });
     CRM.salvar();
     return f.etapas[T.etapa].nome;
   }
@@ -372,7 +373,7 @@
     const usados = new Set();
     const pega = (lista) => lista.filter((x) => !usados.has(x.n.id)).map((x) => { usados.add(x.n.id); return x; });
 
-    const ultimaDaFamilia = (n) => { const m = CRM.mensagensDe(n); return m[m.length - 1]; };
+    const ultimaDaFamilia = (n) => CRM.ultimaMsg(CRM.mensagensDe(n));
     const trecho = (s) => (s.length > 70 ? s.slice(0, 68).trim() + '…' : s);
 
     const secoes = [];
@@ -382,10 +383,21 @@
         itens: pega(abertos.filter((n) => n.aguardandoAprovacao).map((n) => ({ n, motivo: `Pede aprovação: ${n.aguardandoAprovacao}. A IA não oferece nada até a sua decisão.`, acao: ['abrir-negocio', 'Decidir'] }))),
       });
     }
+    // Notas internas que chamam a pessoa com @ e ainda não tiveram resposta dela.
+    if (CRM.comp) {
+      secoes.push({
+        id: 'mencoes', titulo: 'Menções para você', vazio: 'Ninguém chamou você em nota interna.',
+        itens: pega(CRM.comp.mencoesPara(p, u).map(({ n, m }) => ({
+          n, quando: CRM.rel(m.em),
+          motivo: `${primeiroNome(m.por)} ${m.via === 'WhatsApp' ? 'respondeu pelo WhatsApp' : 'chamou você'} ${CRM.rel(m.em)}: “${trecho(m.texto)}”`,
+          acao: ['abrir-conversa', 'Ver conversa'],
+        }))),
+      });
+    }
     secoes.push({
       id: 'responder', titulo: 'Responder agora', vazio: 'Ninguém esperando resposta. Bom trabalho.',
       itens: pega(abertos.filter((n) => CRM.aguardandoEquipe(n)).sort((a, b) => ultimaDaFamilia(a).em - ultimaDaFamilia(b).em)
-        .map((n) => { const m = ultimaDaFamilia(n); return { n, quando: CRM.rel(m.em), motivo: `Escreveu ${CRM.rel(m.em)}: “${trecho(m.texto)}”`, acao: ['abrir-conversa', 'Responder'] }; })),
+        .map((n) => { const m = ultimaDaFamilia(n); return { n, quando: CRM.rel(m.em), motivo: `${m.audio ? 'Mandou um áudio' : 'Escreveu'} ${CRM.rel(m.em)}: “${trecho(m.texto)}”`, acao: ['abrir-conversa', 'Responder'] }; })),
     });
     const hoje = reservas(u).filter((a) => a.inicio >= inicioDoDia(agora) && a.inicio < fimDoDia && a.inicio > agora - 2 * HORA && (equipe || a.n.dono === p.nome)).sort((a, b) => a.inicio - b.inicio);
     secoes.push({

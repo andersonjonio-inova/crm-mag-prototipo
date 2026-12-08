@@ -311,7 +311,7 @@
     destaque.negocios.forEach((n) => negocios.push(n));
 
     return {
-      versao: 1,
+      versao: 2,
       base: agora,
       negocios,
       contatos,
@@ -358,6 +358,7 @@
         proximo: { texto: def.proximo, em: def.proximoEm != null ? agora + def.proximoEm * HORA : h(def.etapaH) + janela * HORA },
         followup: { em: def.followupEm != null ? agora + def.followupEm * HORA : h(def.etapaH) + janela * HORA, pausado: false },
         aguardandoAprovacao: false, perfilIA: def.perfilIA, notas: def.notas || [], eventos: [], destaque: true,
+        perfilEditado: def.perfilEditado || null, documentos: def.documentos || null,
       });
       mensagens[def.id] = def.conversa.map(([horas, de, texto, extra]) => Object.assign({ em: h(horas), de, texto }, extra || {}));
       roteiroFamilia[def.id] = def.proximasFamilia || [];
@@ -368,12 +369,12 @@
       resp: 'Patrícia Gomes', gResp: 'f', tel: '(61) 90000-1101', aluno: 'Lucas', gAluno: 'm', serie: '5º ano', objetivo: 'CMB',
       criadoH: 52, etapaH: 50, resposta: 4, proximo: 'Responder a dúvida sobre a bolsa', proximoEm: 1,
       perfilIA: [['Aluno', 'Lucas, 5º ano'], ['Objetivo', 'CMB, entrada no 6º ano'], ['Escola atual', 'Pública, na Asa Norte'], ['Turno preferido', 'Tarde'], ['Interesse', 'Prova de Bolsas 2027'], ['Atenção', 'Perguntou se a bolsa de 50% é garantida']],
-      notas: [{ texto: 'Mãe prefere contato depois das 18h.', por: 'Ana Ribeiro', em: h(49) }],
+      notas: [{ texto: 'Mãe prefere contato depois das 18h.', por: 'Ana Ribeiro', em: h(49), fixada: true }],
       conversa: [
         [50, 'sistema', 'Inscrição recebida pelo formulário da Prova de Bolsas 2027.'],
         [49.6, 'equipe', 'Oi, Patrícia! Aqui é a Ana, do MAG Asa Norte. Recebemos a inscrição do Lucas na Prova de Bolsas.', { por: 'Ana Ribeiro' }],
         [49.6, 'equipe', 'Quer que eu te envie as orientações para o dia da prova?', { por: 'Ana Ribeiro' }],
-        [30, 'familia', 'Quero sim! Ele está bem animado para tentar o CMB.'],
+        [30, 'familia', 'Quero sim! O Lucas está no 5º ano e anda bem animado para tentar o CMB.'],
         [29.5, 'equipe', 'Que ótimo! Vou te mandar tudo por aqui. O Lucas já fez algum simulado antes?', { por: 'Ana Ribeiro', ia: true }],
         [1.2, 'familia', 'Ainda não. Uma dúvida: se ele for bem na prova, a bolsa de 50% é garantida?'],
       ],
@@ -385,8 +386,11 @@
       resp: 'Roberto Nunes', gResp: 'm', tel: '(61) 90000-1102', aluno: 'Sofia', gAluno: 'f', serie: '8º ano', objetivo: 'Ensino regular',
       criadoH: 98, etapaH: 70, resposta: 7, proximo: 'Confirmar a visita na véspera', proximoEm: 30,
       perfilIA: [['Aluna', 'Sofia, 8º ano'], ['Interesse', 'Colégio MAG em 2027, no 9º ano'], ['Escola atual', 'Particular, em Sobradinho'], ['Motivo da troca', 'Quer mais preparação para o Ensino Médio'], ['Visita', 'Quinta, às 15h']],
+      // Corrigido pela Ana depois de uma ligação: a IA não mexe mais neste campo.
+      perfilEditado: { 'Escola atual': { v: 'Particular, em Sobradinho (Colégio Ipê)', por: 'Ana Ribeiro', em: h(96) } },
+      notas: [{ texto: 'O irmão da Sofia, Tiago, já estuda no 1º ano do Ensino Médio na unidade.', por: 'Ana Ribeiro', em: h(97.5), fixada: true }],
       conversa: [
-        [98, 'familia', 'Boa tarde! Uma amiga indicou o Colégio MAG. Vocês têm vaga para o 9º ano em 2027?'],
+        [98, 'familia', 'Boa tarde! Uma amiga indicou o Colégio MAG. A Sofia está no 8º ano e queremos mais preparação para o Ensino Médio. Vocês têm vaga para o 9º ano em 2027?'],
         [97.8, 'equipe', 'Boa tarde, Roberto! Que bom que veio por indicação. Temos turmas de 9º ano, sim.', { por: 'Ana Ribeiro' }],
         [97.8, 'equipe', 'Que tal conhecer a unidade? Tenho quinta às 15h ou sábado às 10h.', { por: 'Ana Ribeiro', ia: true }],
         [70.2, 'familia', 'Quinta às 15h fica ótimo.'],
@@ -402,7 +406,7 @@
       criadoH: 79, etapaH: 79, resposta: 9, proximo: 'Agendar a aula experimental', followupEm: 6,
       perfilIA: [['Aluno', 'Davi, 4º ano'], ['Interesse', '4º Turbo'], ['Origem', 'Anúncio no Instagram'], ['Situação', 'Sem resposta há 3 dias']],
       conversa: [
-        [79, 'familia', 'Vi o anúncio do Turbo no Instagram. Como funciona para o 4º ano?'],
+        [79, 'familia', 'Vi o anúncio do Turbo no Instagram. É para o Davi, que está no 4º ano. Como funciona?'],
         [78.8, 'equipe', 'Oi, Camila! O 4º Turbo é a turma do Método Turbo para quem está no 4º ano.', { por: 'Ana Ribeiro' }],
         [78.8, 'equipe', 'Posso reservar uma aula experimental para o Davi conhecer?', { por: 'Ana Ribeiro', ia: true }],
       ],
@@ -415,10 +419,12 @@
       criadoH: 60, etapaH: 40, resposta: 12, proximo: 'Fazer o diagnóstico', proximoEm: 20,
       perfilIA: [['Candidato', 'Gabriel, 3ª série EM'], ['Objetivo', 'EsPCEx'], ['Diagnóstico', 'Agendado para amanhã'], ['Atenção', 'Estuda à noite']],
       conversa: [
-        [60, 'familia', 'Olá, encontrei vocês no Google. Meu filho quer fazer EsPCEx. Vocês preparam?'],
+        [60, 'familia', 'Olá, encontrei vocês no Google. Meu filho Gabriel está na 3ª série e quer fazer EsPCEx. Vocês preparam?'],
         [59.8, 'equipe', 'Olá, Sandra! Preparamos, sim. Antes, fazemos um diagnóstico para entender o ponto de partida do Gabriel.', { por: 'Paulo Henrique' }],
         [59.8, 'equipe', 'Posso agendar o diagnóstico para amanhã às 14h?', { por: 'Paulo Henrique' }],
         [40, 'familia', 'Pode sim.'],
+        [5, 'familia', 'Oi, Paulo, aqui é a Sandra. O Gabriel vai no diagnóstico, sim. Só uma coisa: ele faz estágio durante o dia e estuda à noite. Vocês têm turma do preparatório depois das 19h?', { audio: { duracao: '0:38' } }],
+        [4.6, 'interna', '@Juliana, o Gabriel só pode ter aula à noite. Temos turma do Carreiras depois das 19h?', { por: 'Paulo Henrique', mencoes: ['Juliana Mota'] }],
       ],
       proximasFamilia: ['Ele vai sim. Precisa levar alguma coisa?'],
     });
@@ -444,7 +450,7 @@
       criadoH: 70, etapaH: 46, resposta: 15, proximo: 'Confirmar a aula experimental', proximoEm: 26,
       perfilIA: [['Aluna', 'Clara, 9º ano'], ['Interesse', '9º Turbo'], ['Aula experimental', 'Sábado, às 9h']],
       conversa: [
-        [70, 'familia', 'Bom dia! Queria saber do 9º Turbo para minha filha.'],
+        [70, 'familia', 'Bom dia! Queria saber do 9º Turbo para minha filha, a Clara.'],
         [69.7, 'equipe', 'Bom dia, Eduardo! Posso reservar uma aula experimental para a Clara no sábado às 9h?', { por: 'Fernanda Alves', ia: true }],
         [46, 'familia', 'Pode reservar.'],
         [4, 'familia', 'Posso levar a Clara um pouco mais cedo no sábado?'],
@@ -457,8 +463,10 @@
       resp: 'Luciana Carvalho', gResp: 'f', tel: '(61) 90000-1203', aluno: 'Miguel', gAluno: 'm', serie: '2º ano', objetivo: 'Ensino regular',
       criadoH: 400, etapaH: 140, resposta: 22, proximo: 'Retomar a proposta com a família', followupEm: 3,
       perfilIA: [['Aluno', 'Miguel, 2º ano'], ['Interesse', 'Colégio MAG em 2027'], ['Objeção', 'Valor da mensalidade'], ['Situação', 'Proposta sem resposta há 5 dias']],
+      perfilEditado: { 'Objeção': { v: 'Valor da mensalidade (falou na visita)', por: 'Bruno Lima', em: h(142) } },
+      documentos: [true, true, false, true, false],
       conversa: [
-        [400, 'familia', 'Olá, preenchi o contato no site. Gostaria de saber sobre o 3º ano em 2027.'],
+        [400, 'familia', 'Olá, preenchi o contato no site. O Miguel está no 2º ano e gostaria de saber sobre o 3º ano em 2027.'],
         [398, 'equipe', 'Olá, Luciana! Vamos marcar uma visita para você conhecer a unidade?', { por: 'Bruno Lima' }],
         [141, 'equipe', 'Luciana, segue a proposta que conversamos na visita. Qualquer dúvida, estou por aqui.', { por: 'Bruno Lima' }],
         [140, 'familia', 'Obrigada, vou ver com meu marido.'],

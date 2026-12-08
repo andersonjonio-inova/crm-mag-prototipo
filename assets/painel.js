@@ -8,6 +8,10 @@
   const G = window.Graficos;
   const { D, DIA, HORA, esc, fmt, pct, frente, unidade, perfil, unidadeAtiva } = CRM;
   const COR_UNIDADE = { an: '#0752A8', ac: '#E0A100' }; // par validado: ΔE daltonismo 37, exige rótulo visível ou tabela
+  // Investimento mensal de exemplo por canal, em cada unidade. Indicação e WhatsApp direto não têm custo de mídia.
+  const INVESTIMENTO = { 'Anúncio Instagram': 2400, 'Anúncio Google': 1800, 'Formulário Prova de Bolsas': 900, Site: 300, 'Indicação': 0, 'WhatsApp direto': 0 };
+  const brl = (v) => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
+  const decimal = (v) => v.toFixed(1).replace('.', ',');
   CRM.telas = CRM.telas || {};
 
   /* =================== Painel =================== */
@@ -117,8 +121,10 @@
       </div>
       <div class="graficos">
         ${cartaoGrafico('g-leads', 'Leads captados por semana', 'Novos contatos por semana de entrada no funil.', { largo: true, legenda: legendaUnidades })}
-        ${cartaoGrafico('g-conv', 'Conversão por frente e unidade', 'Dos leads que chegaram no período, quantos já se matricularam.')}
         ${cartaoGrafico('g-origem', 'Conversão por origem', 'Campanha ou canal por onde a família chegou.')}
+        ${cartaoGrafico('g-custo', 'Custo por matrícula, por origem', 'Quanto custou cada matrícula: investimento de exemplo do canal no período, dividido pelas matrículas que ele trouxe.')}
+        ${cartaoGrafico('g-conv', 'Conversão por frente e unidade', 'Dos leads que chegaram no período, quantos já se matricularam.')}
+        ${cartaoGrafico('g-satisfacao', 'Satisfação depois da matrícula', 'Pesquisa de 1 a 5 enviada pelo WhatsApp a cada matrícula do período.')}
         ${cartaoGrafico('g-abandono', 'Abandono por etapa', 'Quantos leads do período chegaram a cada etapa. Cada frente tem as suas.', { largo: true })}
         ${cartaoGrafico('g-perdas', 'Motivos de perda', 'Motivo obrigatório escolhido pela equipe ao marcar a perda.')}
         ${cartaoGrafico('g-gargalos', 'Gargalos da jornada', `Tempo médio parado em cada etapa. ${esfriandoAgora} negócio${esfriandoAgora === 1 ? '' : 's'} esfriando agora.`)}
@@ -171,6 +177,57 @@
       dica: { titulo: x.o, linhas: [{ valor: `${x.ok} de ${x.leads}`, rotulo: 'leads matriculados' }] },
     })), { max: Math.max(...origens.map((x) => x.v), 0.01) });
     G.tabela(document.getElementById('g-origem-tab'), ['Origem', 'Leads', 'Matrículas', 'Conversão'], origens.map((x) => [x.o, fmt(x.leads), fmt(x.ok), pct(x.ok, x.leads) + '%']), 'Conversão por origem');
+
+    // 3b. Custo por matrícula: investimento do canal no período ÷ matrículas que vieram dele.
+    // Com uma frente escolhida, o investimento é rateado pela parte dos leads do canal que foi para ela.
+    const diasP = c.fl.periodo / 30;
+    const todosDoPeriodo = CRM.S.negocios.filter((n) => c.unidades.includes(n.unidade) && n.criadoEm >= c.ini);
+    const custos = Object.keys(INVESTIMENTO).map((o) => {
+      const leadsCanal = todosDoPeriodo.filter((n) => n.origem === o).length;
+      const leads = c.coorte.filter((n) => n.origem === o).length;
+      const parte = leadsCanal ? leads / leadsCanal : 0;
+      const invest = INVESTIMENTO[o] * diasP * c.unidades.length * (c.frentes.length === D.FRENTES.length ? 1 : parte);
+      const mats = c.ganhos.filter((n) => n.origem === o).length;
+      return { o, invest, leads, mats, custo: mats ? invest / mats : null };
+    });
+    const comCusto = custos.filter((x) => INVESTIMENTO[x.o] > 0).sort((a, b) => (a.custo == null) - (b.custo == null) || a.custo - b.custo);
+    const semMidia = custos.filter((x) => INVESTIMENTO[x.o] === 0);
+    const maxCusto = Math.max(...comCusto.map((x) => x.custo || 0), 1);
+    G.barras(document.getElementById('g-custo'), [
+      ...comCusto.map((x) => ({
+        rotulo: x.o, valor: x.custo || 0, texto: x.custo == null ? `${brl(x.invest)} investidos` : brl(x.custo),
+        alerta: x.custo == null && x.invest > 0 ? 'nenhuma matrícula' : null,
+        dica: { titulo: x.o, linhas: [{ valor: brl(x.invest), rotulo: 'investidos no período (exemplo)' }, { valor: fmt(x.mats), rotulo: 'matrículas' }, { valor: fmt(x.leads), rotulo: 'leads' }] },
+      })),
+      ...semMidia.map((x) => ({ rotulo: x.o, valor: 0, texto: `sem mídia, ${fmt(x.mats)} ${x.mats === 1 ? 'matrícula' : 'matrículas'}`, dica: { titulo: x.o, linhas: [{ valor: fmt(x.mats), rotulo: 'matrículas' }, { valor: fmt(x.leads), rotulo: 'leads' }] } })),
+    ], { max: maxCusto });
+    G.tabela(document.getElementById('g-custo-tab'), ['Origem', 'Investimento (exemplo)', 'Leads', 'Matrículas', 'Custo por lead', 'Custo por matrícula'],
+      [...comCusto, ...semMidia].map((x) => [x.o, x.invest ? brl(x.invest) : 'sem custo', fmt(x.leads), fmt(x.mats), x.invest && x.leads ? brl(x.invest / x.leads) : '-', x.custo != null ? brl(x.custo) : (x.invest ? 'sem matrícula' : '-')]), 'Custo por matrícula, por origem');
+
+    // 3c. Satisfação: média, distribuição das notas e quantos responderam.
+    const pesquisas = c.ganhos.map((n) => ({ n, ps: CRM.pesquisaDe(n) })).filter((x) => x.ps);
+    const respondidas = pesquisas.filter((x) => x.ps.nota);
+    const gs = document.getElementById('g-satisfacao');
+    gs.textContent = '';
+    if (!respondidas.length) gs.textContent = 'Nenhuma pesquisa respondida no período.';
+    else {
+      const mediaNota = media(respondidas.map((x) => x.ps.nota));
+      const porUnidade = c.unidades.length > 1 ? c.unidades.map((u) => {
+        const r = respondidas.filter((x) => x.n.unidade === u);
+        return r.length ? `${unidade(u).curto} ${decimal(media(r.map((x) => x.ps.nota)))}` : null;
+      }).filter(Boolean).join(' · ') : '';
+      gs.innerHTML = `<div class="satisfacao-topo"><p class="satisfacao-media"><strong>${decimal(mediaNota)}</strong> de 5 ${CRM.comp.estrelas(Math.round(mediaNota))}</p>
+        <p class="satisfacao-taxa">${fmt(respondidas.length)} de ${fmt(pesquisas.length)} famílias responderam (${pct(respondidas.length, pesquisas.length)}%)${porUnidade ? `. Por unidade: ${esc(porUnidade)}` : ''}.</p></div>
+        <div id="g-satisfacao-barras"></div>`;
+      G.barras(document.getElementById('g-satisfacao-barras'), [5, 4, 3, 2, 1].map((v) => {
+        const q = respondidas.filter((x) => x.ps.nota === v).length;
+        return { rotulo: `Nota ${v}`, valor: q, texto: `${fmt(q)} (${pct(q, respondidas.length)}%)`, alerta: v <= 2 && q ? 'pede retorno' : null, dica: { titulo: `Nota ${v}`, linhas: [{ valor: fmt(q), rotulo: 'respostas' }] } };
+      }), { compacta: true });
+    }
+    G.tabela(document.getElementById('g-satisfacao-tab'), ['Nota', 'Respostas', 'Parcela'], [5, 4, 3, 2, 1].map((v) => {
+      const q = respondidas.filter((x) => x.ps.nota === v).length;
+      return [`Nota ${v}`, fmt(q), pct(q, respondidas.length) + '%'];
+    }).concat([['Sem resposta', fmt(pesquisas.length - respondidas.length), pct(pesquisas.length - respondidas.length, pesquisas.length) + '% das enviadas']]), 'Satisfação depois da matrícula');
 
     // 4. Abandono por etapa: um pequeno gráfico por frente
     const abandono = document.getElementById('g-abandono');
@@ -501,13 +558,13 @@
     },
     /* Além dos requisitos: primeira onda */
     {
-      onda: true, titulo: 'Meu dia', status: 'desenvolver',
+      onda: 1, titulo: 'Meu dia', status: 'desenvolver',
       criterio: 'A tela inicial do atendente é uma fila curta: quem responder primeiro, o que está na agenda, os próximos passos e quem está esfriando, cada item com o motivo.',
       como: 'Entre como Ana. Cada tarefa diz por que é agora e por que a chance é aquela. Como Juliana, a fila mostra a equipe toda e as aprovações.',
       mostrar: () => CRM.ir({ perfil: 'ana', tela: 'meudia' }),
     },
     {
-      onda: true, titulo: 'A IA marca a visita na conversa', status: 'configurar',
+      onda: 1, titulo: 'A IA marca a visita na conversa', status: 'configurar',
       criterio: 'A IA oferece horários reais da agenda da unidade. Ao enviar, a reserva entra na Agenda, o card avança e o lembrete da véspera fica programado.',
       como: 'A Camila responde “Pode ser no sábado de manhã?”. Clique em “Enviar e reservar” e depois abra a Agenda.',
       mostrar: () => {
@@ -526,29 +583,115 @@
       },
     },
     {
-      onda: true, titulo: 'Metas e previsão do mês', status: 'configurar',
+      onda: 1, titulo: 'Metas e previsão do mês', status: 'configurar',
       criterio: 'Meta por unidade, frente e pessoa, com a previsão de fechamento no ritmo atual. Ninguém precisa esperar o fim do mês para saber se vai bater.',
       mostrar: () => { CRM.ir({ perfil: 'helena', tela: 'painel' }); const m = document.querySelector('.metas'); if (m) m.scrollIntoView({ block: 'start' }); },
     },
     {
-      onda: true, titulo: 'Pergunte ao CRM', status: 'desenvolver',
+      onda: 1, titulo: 'Pergunte ao CRM', status: 'desenvolver',
       criterio: 'A diretoria pergunta em português e recebe número, gráfico e como foi calculado. Só números agregados, e cada pessoa só pergunta sobre o que já pode ver.',
       como: 'Depois entre como Juliana e pergunte sobre Águas Claras: ela recebe a recusa, porque só vê a Asa Norte.',
       mostrar: () => { CRM.ir({ perfil: 'helena', tela: 'painel' }); CRM.pergunte.perguntar('Quantas matrículas fizemos este mês, comparado ao mês passado?'); },
     },
     {
-      onda: true, titulo: 'Qualidade e sala de testes da IA', status: 'desenvolver',
+      onda: 1, titulo: 'Qualidade e sala de testes da IA', status: 'desenvolver',
       criterio: 'A gerência vê quanto da IA é enviado sem ajuste, o que a base não soube responder e testa a IA antes de liberar uma mudança. O painel de qualidade existe no DeskcommCRM; a sala de testes e a aprovação das respostas são nossas.',
       como: 'Aprove “Transporte escolar” e volte à conversa do Roberto: a sugestão passa a usar a resposta aprovada.',
       mostrar: () => CRM.ir({ perfil: 'juliana', tela: 'ia' }),
     },
     {
-      onda: true, titulo: 'Boletim das 21h e aviso de matrícula', status: 'configurar',
+      onda: 1, titulo: 'Boletim das 21h e aviso de matrícula', status: 'configurar',
       criterio: 'Todo dia às 21h a diretoria recebe no celular os números do dia, a meta e o que pede atenção. Cada matrícula avisa na hora.',
       como: 'Para ver o aviso, registre uma matrícula no funil com qualquer perfil.',
       mostrar: () => { CRM.ir({ perfil: 'helena', tela: 'painel' }); CRM.boletim.abrir(); },
     },
+    /* Além dos requisitos: segunda onda */
+    {
+      onda: 2, titulo: 'Resumo da conversa e passagem com contexto', status: 'desenvolver',
+      criterio: 'Um botão resume quem é a família, o que procura, o que pede atenção e o próximo passo. Na transferência entre unidades, o resumo vai junto e fica fixado no card. O DeskcommCRM resume em parte; a passagem com contexto é nossa.',
+      como: 'Depois, no passo 14, a Helena transfere o Roberto: o diálogo mostra o resumo que vai junto.',
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'carreiras' }); CRM.ui.abrirGaveta('d-sandra'); CRM.comp.abrirResumo('d-sandra'); },
+    },
+    {
+      onda: 2, titulo: 'De onde veio cada dado da IA', status: 'desenvolver',
+      criterio: 'Cada campo do perfil preenchido pela IA tem ✦ e a origem, como “lido na mensagem de 12/11, 14h”. Campo corrigido por uma pessoa fica com o nome dela, e a IA não o troca mais.',
+      como: 'Passe o mouse sobre a origem para ver o trecho da conversa. A escola da Sofia foi corrigida pela Ana; use “Corrigir” em outro campo.',
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'colegio' }); CRM.ui.abrirGaveta('d-roberto'); rolarGaveta('g-ia'); },
+    },
+    {
+      onda: 2, titulo: 'Aprovação de bolsa pelo WhatsApp da gerente', status: 'configurar',
+      criterio: 'O pedido de condição especial chega no WhatsApp da Juliana, e a resposta dela volta para a conversa como nota interna. A IA passa a oferecer só o que foi aprovado.',
+      como: 'Clique em “Simular: Juliana aprova” e depois em “Voltar para a conversa”: a nova sugestão já traz a condição aprovada.',
+      mostrar: () => {
+        CRM.ir({ perfil: 'ana', tela: 'conversas', conversa: 'd-patricia' });
+        const n = CRM.abrirNegocio('d-patricia');
+        if (!n || n.status !== 'aberto') return;
+        if (!n.aguardandoAprovacao && !n.decisao) { CRM.pedirAprovacao(n, 'condição de bolsa'); CRM.render(); }
+        if (n.aguardandoAprovacao) CRM.comp.abrirCelularAprovacao(n); else CRM.ui.sugerir();
+      },
+    },
+    {
+      onda: 2, titulo: 'Visões salvas, card do seu jeito e totais por coluna', status: 'desenvolver',
+      criterio: 'Visões da equipe e pessoais (“Perto de fechar”, “Responder primeiro”), escolha dos campos do card com modo compacto, e contagem e soma das mensalidades de referência em cada coluna. O DeskcommCRM tem parte dos filtros e o modo compacto.',
+      como: 'Escolha a visão “Perto de fechar”, ligue “Dias na etapa” em “Campos do card” e salve uma visão sua.',
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'prepcm' }); const v = document.querySelector('.funil-visoes'); if (v) v.scrollIntoView({ block: 'center' }); },
+    },
+    {
+      onda: 2, titulo: 'Custo por matrícula, por origem', status: 'desenvolver',
+      criterio: 'Ao lado da conversão por origem, quanto cada matrícula custou em cada canal. O investimento é de exemplo, para mostrar a conta.',
+      mostrar: () => { CRM.ir({ perfil: 'helena', tela: 'painel' }); const g = document.querySelector('[aria-labelledby="g-custo-t"]'); if (g) g.scrollIntoView({ block: 'center' }); },
+    },
+    {
+      onda: 2, titulo: 'Checklist de documentos da matrícula', status: 'desenvolver',
+      criterio: 'Na etapa final, o card mostra “Documentos 3/5” e a lista do que falta. Ao registrar a matrícula com pendência, o sistema avisa. O DeskcommCRM tem tarefas, mas não o checklist.',
+      mostrar: () => { CRM.ir({ perfil: 'bruno', tela: 'funil', frente: 'colegio' }); CRM.ui.abrirGaveta('d-luciana'); rolarGaveta('g-docs'); },
+    },
+    {
+      onda: 2, titulo: 'Pesquisa de satisfação', status: 'configurar',
+      criterio: 'A cada matrícula, a família recebe “De 1 a 5, como foi o nosso atendimento?”. A média, as notas e quantos responderam aparecem no painel.',
+      como: 'Registre uma matrícula, abra a conversa e clique em “Simular resposta da família”: a nota entra no painel.',
+      mostrar: () => { CRM.ir({ perfil: 'helena', tela: 'painel' }); const g = document.querySelector('[aria-labelledby="g-satisfacao-t"]'); if (g) g.scrollIntoView({ block: 'center' }); },
+    },
+    {
+      onda: 2, titulo: 'Notas internas com @menção', status: 'desenvolver',
+      criterio: 'Na conversa, a equipe escreve notas que a família não vê e chama alguém com @. A pessoa mencionada vê no Meu dia.',
+      como: 'O Paulo chamou a Juliana na conversa da Sandra. Abra, escolha “Nota interna” e responda com “@Paulo”.',
+      mostrar: () => CRM.ir({ perfil: 'juliana', tela: 'meudia' }),
+    },
+    {
+      onda: 2, titulo: 'Transcrição de áudio', status: 'pronto',
+      criterio: 'Áudio da família chega com a transcrição, e a IA lê o que foi dito para preencher o perfil e sugerir a resposta.',
+      como: 'Peça uma sugestão: a IA entende que o Gabriel estuda à noite e não promete turma que a base não tem.',
+      mostrar: () => CRM.ir({ perfil: 'ana', tela: 'conversas', conversa: 'd-sandra' }),
+    },
+    {
+      onda: 2, titulo: 'Linha do tempo: pessoa, IA ou automático', status: 'desenvolver',
+      criterio: 'Cada evento mostra quem fez: o nome da pessoa, a IA ou o sistema. Dá para filtrar e ver só o que a IA fez.',
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'prepcm' }); CRM.ui.abrirGaveta('d-patricia'); rolarGaveta('g-tempo'); },
+    },
+    {
+      onda: 2, titulo: 'Anotação fixada no topo', status: 'pronto',
+      criterio: '“O irmão da Sofia já estuda na unidade” fica no topo do card aberto e aparece no card do funil.',
+      mostrar: () => { CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'colegio' }); CRM.ui.abrirGaveta('d-roberto'); },
+    },
+    {
+      onda: 2, titulo: 'Respostas rápidas com arquivo', status: 'configurar',
+      criterio: 'Além de textos prontos, o edital em PDF, o vídeo da unidade e o folder do Turbo, aprovados pela coordenação.',
+      mostrar: () => {
+        CRM.ir({ perfil: 'ana', tela: 'conversas', conversa: 'd-patricia' });
+        const d = document.querySelector('.rapidas');
+        if (d) { d.open = true; d.querySelector('summary').focus(); }
+      },
+    },
   ];
+
+  // Leva a gaveta até uma seção (resumo, perfil, documentos, linha do tempo).
+  // Rola só o corpo da gaveta: scrollIntoView também moveria o próprio diálogo e deixaria um vão na tela.
+  function rolarGaveta(id) {
+    const s = document.querySelector(`#gaveta [aria-labelledby="${id}"]`);
+    const corpo = document.querySelector('#gaveta .gaveta-corpo');
+    if (s && corpo) corpo.scrollTop += s.getBoundingClientRect().top - corpo.getBoundingClientRect().top - 8;
+  }
 
   CRM.verificarIsolamento = function () {
     const resultados = [];
@@ -603,7 +746,10 @@
         <ol class="roteiro-passos">${PASSOS.map((s, i) => (s.onda ? '' : passoHTML(s, i))).join('')}</ol>
         <h3 class="roteiro-onda">Além dos requisitos: primeira onda</h3>
         <p class="roteiro-intro">Funcionalidades vistas nos outros CRMs analisados que a MAG não pediu, mas que mudam o dia a dia da equipe e da diretoria.</p>
-        <ol class="roteiro-passos roteiro-passos-onda" style="counter-reset: passo ${PASSOS.filter((s) => !s.onda).length}">${PASSOS.map((s, i) => (s.onda ? passoHTML(s, i) : '')).join('')}</ol>`;
+        <ol class="roteiro-passos roteiro-passos-onda" style="counter-reset: passo ${PASSOS.filter((s) => !s.onda).length}">${PASSOS.map((s, i) => (s.onda === 1 ? passoHTML(s, i) : '')).join('')}</ol>
+        <h3 class="roteiro-onda">Além dos requisitos: segunda onda</h3>
+        <p class="roteiro-intro">Complementos rápidos: menos tempo lendo conversa, menos dado sem origem e mais controle para a gerência.</p>
+        <ol class="roteiro-passos roteiro-passos-onda" style="counter-reset: passo ${PASSOS.filter((s) => s.onda !== 2).length}">${PASSOS.map((s, i) => (s.onda === 2 ? passoHTML(s, i) : '')).join('')}</ol>`;
     },
   };
 })();

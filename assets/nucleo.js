@@ -8,6 +8,7 @@
   const D = window.MAG_DADOS;
   const { DIA, HORA } = D;
   const CHAVE = 'mag-crm-prototipo-v1';
+  const VERSAO = 2;
   const CRM = (window.CRM = {});
 
   /* ---------- Estado ---------- */
@@ -17,6 +18,7 @@
     conversa: 'd-patricia', filtroConversas: 'todas', buscaContatos: '', limiteContatos: 40,
     filtro: { periodo: 30, unidade: 'todas', frente: 'todas' }, campanhaEditando: null,
     agendaSemana: 0, agendaSoMeus: false,
+    visao: 'todos', funilFiltros: { chance: false, esfriando: false, aguardando: false },
   });
   function estadoNovo() {
     const s = D.gerar(Date.now());
@@ -29,7 +31,9 @@
       if (bruto) {
         const s = JSON.parse(bruto);
         // Estado salvo antes das telas novas: completa o que faltar, sem perder o que a pessoa já fez.
-        if (s && s.versao === 1 && s.ui) { s.ui = Object.assign(uiPadrao(), s.ui); return s; }
+        if (s && s.versao === VERSAO && s.ui) { s.ui = Object.assign(uiPadrao(), s.ui); return s; }
+        // Versão anterior: os casos da demonstração mudaram, então os dados recomeçam, mas a pessoa e a tela ficam.
+        if (s && s.ui) { const novo = estadoNovo(); novo.ui = Object.assign(uiPadrao(), s.ui, { tela: s.ui.tela || 'meudia' }); return novo; }
       }
     } catch (e) { /* armazenamento indisponível: segue em memória */ }
     return estadoNovo();
@@ -83,8 +87,14 @@
     return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }) + `, ${hora}`;
   }
   const dataCurta = (ms) => new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  // Número entre 0 e 1 sempre igual para o mesmo texto: dá dados de exemplo estáveis entre recargas.
+  const hash = (s) => {
+    let h = 2166136261;
+    for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+    return (h >>> 0) / 4294967296;
+  };
 
-  Object.assign(CRM, { D, DIA, HORA, esc, norm, primeiroNome, iniciais, fmt, pct, rel, quando, dataCurta, artigo, GENERO_EQUIPE });
+  Object.assign(CRM, { D, DIA, HORA, esc, norm, primeiroNome, iniciais, fmt, pct, rel, quando, dataCurta, artigo, GENERO_EQUIPE, hash });
 
   /* ---------- Consultas básicas ---------- */
 
@@ -150,10 +160,16 @@
 
   /* ---------- Estados derivados ---------- */
 
+  // Nota interna é conversa da equipe, não com a família: não conta como resposta nem como contato.
+  const ehNotaInterna = (m) => m.de === 'interna';
+  function ultimaMsg(msgs) {
+    if (!msgs) return null;
+    for (let i = msgs.length - 1; i >= 0; i--) if (!ehNotaInterna(msgs[i])) return msgs[i];
+    return null;
+  }
   function ultimaAtividade(n) {
-    const msgs = CRM.S.mensagens[n.id];
-    const ultima = msgs && msgs.length ? msgs[msgs.length - 1].em : 0;
-    return Math.max(n.etapaDesde, ultima);
+    const m = ultimaMsg(CRM.S.mensagens[n.id]);
+    return Math.max(n.etapaDesde, m ? m.em : 0);
   }
   function horasParado(n) {
     return (Date.now() - ultimaAtividade(n)) / HORA;
@@ -164,10 +180,12 @@
     return horasParado(n) > janela;
   }
   function aguardandoEquipe(n) {
-    const msgs = CRM.S.mensagens[n.id];
-    return !!(msgs && msgs.length && msgs[msgs.length - 1].de === 'familia');
+    const m = ultimaMsg(CRM.S.mensagens[n.id]);
+    return !!(m && m.de === 'familia');
   }
-  Object.assign(CRM, { ultimaAtividade, horasParado, esfriando, aguardandoEquipe });
+  // Texto curto de uma mensagem para listas e prévias.
+  const textoMsg = (m) => (m.audio ? `Áudio (${m.audio.duracao}): ${m.texto}` : m.anexo && !m.texto ? m.anexo.nome : m.texto);
+  Object.assign(CRM, { ultimaAtividade, horasParado, esfriando, aguardandoEquipe, ultimaMsg, ehNotaInterna, textoMsg });
 
   /* ---------- Conversas geradas para os casos sem roteiro ---------- */
 
@@ -203,9 +221,40 @@
     }
     n.historico.slice(1).forEach((h) => msgs.push({ em: h.em, de: 'sistema', texto: `Etapa: ${f.etapas[h.etapa].nome}.` }));
     if (n.status === 'perdido') msgs.push({ em: n.perdidoEm, de: 'sistema', texto: `Marcado como perdido: ${n.motivoPerda}.` });
-    if (n.status === 'ganho') msgs.push({ em: n.ganhoEm, de: 'sistema', texto: 'Matrícula registrada.' });
+    if (n.status === 'ganho') {
+      msgs.push({ em: n.ganhoEm, de: 'sistema', texto: 'Matrícula registrada.' });
+      const ps = pesquisaDe(n);
+      if (ps) {
+        msgs.push({ em: ps.enviadaEm, de: 'sistema', texto: TEXTO_PESQUISA });
+        if (ps.nota) {
+          msgs.push({ em: ps.respondidaEm, de: 'familia', texto: String(ps.nota) + (ps.nota >= 4 ? '. Gostamos muito do atendimento!' : '') });
+          msgs.push({ em: ps.respondidaEm + 6e4, de: 'sistema', texto: `Pesquisa respondida: nota ${ps.nota} de 5.` });
+        }
+      }
+    }
     return msgs.filter((m) => m.em <= Date.now()).sort((x, y) => x.em - y.em);
   }
+
+  /* ---------- Pesquisa de satisfação depois da matrícula ----------
+   * Os casos gerados têm resposta de exemplo, sempre a mesma para o mesmo negócio:
+   * cerca de 70% respondem, a maioria com nota 4 ou 5.
+   */
+  const TEXTO_PESQUISA = 'Pesquisa de satisfação enviada: “De 1 a 5, como foi o nosso atendimento?”';
+  function pesquisaDe(n) {
+    if (n.pesquisa) return n.pesquisa;
+    if (n.status !== 'ganho' || !n.ganhoEm) return null;
+    const enviadaEm = n.ganhoEm + 2 * HORA;
+    if (enviadaEm > Date.now()) return null;
+    if (hash(n.id + ':resp') >= 0.7) return { enviadaEm, nota: null };
+    const r = hash(n.id + ':nota');
+    const dist = [[5, 0.55], [4, 0.3], [3, 0.1], [2, 0.03], [1, 0.02]];
+    let acc = 0;
+    let nota = 1;
+    for (const [v, p] of dist) { acc += p; if (r < acc) { nota = v; break; } }
+    const respondidaEm = enviadaEm + (1 + hash(n.id + ':h') * 20) * HORA;
+    return respondidaEm <= Date.now() ? { enviadaEm, nota, respondidaEm } : { enviadaEm, nota: null };
+  }
+  CRM.pesquisaDe = pesquisaDe;
   function mensagensDe(n) {
     if (!CRM.S.mensagens[n.id]) CRM.S.mensagens[n.id] = conversaGerada(n);
     return CRM.S.mensagens[n.id];
@@ -225,23 +274,28 @@
 
   let desfazer = null;
   function guardarDesfazer(n, rotulo) {
-    desfazer = { id: n.id, copia: JSON.stringify(n), rotulo };
+    const msgs = CRM.S.mensagens[n.id];
+    desfazer = { id: n.id, copia: JSON.stringify(n), rotulo, qtdMsgs: msgs ? msgs.length : null };
   }
   CRM.desfazer = function () {
     if (!desfazer) return null;
     const i = CRM.S.negocios.findIndex((x) => x.id === desfazer.id);
     if (i >= 0) CRM.S.negocios[i] = JSON.parse(desfazer.copia);
+    // Desfaz também os avisos automáticos que a mudança pôs na conversa (por exemplo, a pesquisa de satisfação).
+    const msgs = CRM.S.mensagens[desfazer.id];
+    if (msgs && desfazer.qtdMsgs != null) msgs.length = Math.min(msgs.length, desfazer.qtdMsgs);
     const r = desfazer.rotulo;
     desfazer = null;
     CRM.salvar();
     return r;
   };
 
+  // origem do evento, para a linha do tempo: 'pessoa' (padrão), 'ia' ou 'sistema'.
   function evento(n, texto, extra) {
-    n.eventos.push(Object.assign({ em: Date.now(), por: perfil().nome, texto }, extra || {}));
+    n.eventos.push(Object.assign({ em: Date.now(), por: perfil().nome, texto, origem: 'pessoa' }, extra || {}));
   }
-  function auditar(acao, alvo, unidadeId) {
-    CRM.S.auditoria.unshift({ em: Date.now(), por: perfil().nome, acao, alvo, unidade: unidadeId });
+  function auditar(acao, alvo, unidadeId, por) {
+    CRM.S.auditoria.unshift({ em: Date.now(), por: por || perfil().nome, acao, alvo, unidade: unidadeId });
   }
   CRM.evento = evento;
   CRM.auditar = auditar;
@@ -261,6 +315,7 @@
   };
   CRM.ganhar = function (n, motivo) {
     const f = frente(n.frente);
+    const msgs = mensagensDe(n); // gera a conversa antes de mudar o status, para não repetir o aviso de matrícula
     guardarDesfazer(n, 'matrícula');
     n.status = 'ganho';
     n.etapa = etapaGanho(f);
@@ -270,6 +325,11 @@
     n.proximo = null;
     n.followup = null;
     evento(n, `Matrícula registrada${motivo ? ' (' + motivo + ')' : ''}.`);
+    // Ao encerrar, a família recebe a pesquisa de satisfação pelo WhatsApp.
+    msgs.push({ em: Date.now(), de: 'sistema', texto: 'Matrícula registrada.' });
+    msgs.push({ em: Date.now() + 1, de: 'sistema', texto: TEXTO_PESQUISA });
+    n.pesquisa = { enviadaEm: Date.now(), nota: null };
+    evento(n, 'Pesquisa de satisfação enviada pelo WhatsApp.', { origem: 'sistema', por: null });
     CRM.salvar();
   };
   CRM.perder = function (n, motivo, nota) {
@@ -306,20 +366,39 @@
     auditar(`Transferência para ${unidade(destino).nome} (${motivo})`, `Negócio ${n.id}`, origem);
     CRM.salvar();
   };
-  CRM.anotar = function (n, texto) {
-    n.notas.push({ texto, por: perfil().nome, em: Date.now() });
+  // extra.ia marca o resumo escrito pela IA; extra.fixada prende a anotação no topo do card.
+  CRM.anotar = function (n, texto, extra) {
+    n.notas.push(Object.assign({ texto, por: perfil().nome, em: Date.now() }, extra || {}));
     CRM.salvar();
   };
   CRM.enviarMensagens = function (n, textos, info) {
     const msgs = mensagensDe(n);
     const agora = Date.now();
-    textos.forEach((t, i) => msgs.push({ em: agora + i, de: 'equipe', por: perfil().nome, texto: t, ia: !!(info && info.ia), editada: !!(info && info.editada) }));
-    if (info && info.ia) evento(n, info.editada ? 'Enviou a sugestão da IA com ajustes.' : 'Enviou a sugestão da IA sem ajustes.');
+    const anexo = info && info.anexo;
+    textos.forEach((t, i) => msgs.push(Object.assign({ em: agora + i, de: 'equipe', por: perfil().nome, texto: t, ia: !!(info && info.ia), editada: !!(info && info.editada) }, anexo && i === 0 ? { anexo } : {})));
+    if (info && info.ia) evento(n, info.editada ? 'Enviou a sugestão da IA com ajustes.' : 'Enviou a sugestão da IA sem ajustes.', { origem: 'ia' });
+    if (anexo) evento(n, `Enviou ${anexo.nome} pelas respostas rápidas.`);
     if (n.followup) n.followup.em = agora + frente(n.frente).etapas[n.etapa].janelaH * HORA;
     CRM.salvar();
   };
+  // Nota interna na conversa: só a equipe vê. As menções avisam a pessoa no Meu dia.
+  CRM.notaInterna = function (n, texto, mencoes) {
+    mensagensDe(n).push({ em: Date.now(), de: 'interna', por: perfil().nome, texto, mencoes: mencoes || [] });
+    evento(n, mencoes && mencoes.length ? `Nota interna para ${mencoes.map(primeiroNome).join(' e ')}.` : 'Nota interna na conversa.');
+    CRM.salvar();
+  };
   CRM.receberDaFamilia = function (n, texto) {
-    mensagensDe(n).push({ em: Date.now(), de: 'familia', texto });
+    const msgs = mensagensDe(n);
+    msgs.push({ em: Date.now(), de: 'familia', texto });
+    // Resposta à pesquisa de satisfação: um número de 1 a 5 no começo da mensagem.
+    const ps = n.pesquisa;
+    const nota = ps && ps.nota == null ? /^\s*([1-5])\b/.exec(texto) : null;
+    if (nota) {
+      ps.nota = +nota[1];
+      ps.respondidaEm = Date.now();
+      msgs.push({ em: Date.now() + 1, de: 'sistema', texto: `Pesquisa respondida: nota ${ps.nota} de 5.` });
+      evento(n, `Pesquisa de satisfação respondida: nota ${ps.nota} de 5.`, { origem: 'sistema', por: null });
+    }
     CRM.salvar();
   };
   // Uso da IA nesta sessão, por unidade: alimenta a tela de qualidade da IA.
@@ -331,15 +410,40 @@
   };
   CRM.pedirAprovacao = function (n, assunto) {
     n.aguardandoAprovacao = assunto;
+    n.pedidoAprovacao = { assunto, por: perfil().nome, em: Date.now() };
     evento(n, `Pediu aprovação da gerência: ${assunto}.`);
     auditar(`Pedido de aprovação: ${assunto}`, `Negócio ${n.id}`, n.unidade);
     CRM.salvar();
   };
-  CRM.decidirAprovacao = function (n, aprovado) {
+  // Condições que a gerência pode liberar. Valores de exemplo, para validar com cada coordenação.
+  const CONDICOES = {
+    'condição de bolsa': {
+      aprova: 'Pode garantir a bolsa mínima de 20% para quem fizer a prova. Acima disso, vale o resultado.',
+      recusa: 'Não dá para garantir percentual. Segue o edital.',
+      familiaAprovada: (nome, doA) => [`${nome}, conversei com a coordenação: quem faz a prova tem bolsa mínima de 20% garantida. Acima disso, o percentual depende do resultado ${doA}.`, 'Posso te mandar o edital com todas as regras?'],
+      familiaRecusada: (nome, doA) => [`${nome}, conversei com a coordenação: o percentual da bolsa segue o edital e depende do resultado ${doA} na prova.`, 'Posso te mandar o edital com as regras?'],
+    },
+    'pedido de desconto': {
+      aprova: 'Pode oferecer 10% de desconto para irmãos na mensalidade de 2027.',
+      recusa: 'Sem desconto extra agora. Ofereça uma conversa comigo sobre as formas de pagamento.',
+      familiaAprovada: (nome) => [`${nome}, conversei com a coordenação: para irmãos, conseguimos 10% de desconto na mensalidade de 2027.`, 'Quer que eu atualize a proposta com esse desconto?'],
+      familiaRecusada: (nome, doA, gerente) => [`${nome}, conversei com a coordenação e, por enquanto, não temos desconto além da proposta.`, `Quer marcar uma conversa com ${artigo(GENERO_EQUIPE[gerente])} ${primeiroNome(gerente)} sobre as formas de pagamento?`],
+    },
+  };
+  CRM.CONDICOES = CONDICOES;
+  // info: { texto, via: 'WhatsApp' | 'CRM', por }. A decisão fica no card e orienta a próxima sugestão da IA.
+  CRM.decidirAprovacao = function (n, aprovado, info) {
+    const i = info || {};
     const assunto = n.aguardandoAprovacao;
+    const por = i.por || perfil().nome;
+    const cond = CONDICOES[assunto];
+    const texto = i.texto || (cond ? (aprovado ? cond.aprova : cond.recusa) : '');
     n.aguardandoAprovacao = false;
-    evento(n, `${aprovado ? 'Aprovou' : 'Recusou'}: ${assunto}.`);
-    auditar(`${aprovado ? 'Aprovação' : 'Recusa'}: ${assunto}`, `Negócio ${n.id}`, n.unidade);
+    n.decisao = { aprovado, assunto, texto, em: Date.now(), por, via: i.via || 'CRM' };
+    evento(n, `${aprovado ? 'Aprovou' : 'Recusou'}: ${assunto}${i.via === 'WhatsApp' ? ', pelo WhatsApp' : ''}.`, { por });
+    auditar(`${aprovado ? 'Aprovação' : 'Recusa'}: ${assunto}${i.via === 'WhatsApp' ? ' (pelo WhatsApp)' : ''}`, `Negócio ${n.id}`, n.unidade, por);
+    // A decisão volta para a conversa como nota interna: a equipe vê, a família não.
+    mensagensDe(n).push({ em: Date.now(), de: 'interna', por, via: i.via || 'CRM', decisao: aprovado ? 'aprovado' : 'recusado', texto: `${aprovado ? 'Aprovado' : 'Recusado'}: ${assunto}. ${texto}`.trim(), mencoes: n.dono ? [n.dono] : [] });
     CRM.salvar();
   };
   CRM.novoContato = function (dados) {
@@ -413,7 +517,7 @@
     const c = o.contato || contato(n.contatoId);
     const f = frente(n.frente);
     const msgs = o.mensagens || mensagensDe(n);
-    const ultima = msgs[msgs.length - 1];
+    const ultima = ultimaMsg(msgs);
     const daFamilia = [...msgs].reverse().find((m) => m.de === 'familia');
     const t = norm(daFamilia ? daFamilia.texto : '');
     const nome = primeiroNome(c.responsavel);
@@ -438,6 +542,16 @@
       });
     }
     if (/bolsa|desconto|50 ?%|metade|garantid|preco|valor|mensalidade|quanto custa|irmao/.test(t)) {
+      // Depois da decisão da gerência, a IA oferece só o que foi aprovado (ou explica a recusa).
+      const assunto = /bolsa|50 ?%|garantid/.test(t) ? 'condição de bolsa' : 'pedido de desconto';
+      const dec = !o.mensagens && n.decisao && n.decisao.assunto === assunto && Date.now() - n.decisao.em < 7 * DIA ? n.decisao : null;
+      if (dec && CONDICOES[assunto]) {
+        const cond = CONDICOES[assunto];
+        const quem = `${dec.por}${dec.via === 'WhatsApp' ? ' pelo WhatsApp' : ''}, ${quando(dec.em)}`;
+        return dec.aprovado
+          ? r(cond.familiaAprovada(nome, doA, gerente), { alerta: { tipo: 'aprovado', titulo: 'Condição aprovada pela gerência', texto: `${quem}: “${dec.texto}” A IA oferece só o que foi aprovado.` }, fonte: 'Decisão da gerência' })
+          : r(cond.familiaRecusada(nome, doA, gerente), { alerta: { tipo: 'recusado', titulo: 'Pedido recusado pela gerência', texto: `${quem}: “${dec.texto}”` }, fonte: 'Decisão da gerência' });
+      }
       if (/bolsa|50 ?%|garantid/.test(t)) {
         return r([`${nome}, ótima pergunta! O percentual da bolsa depende do resultado ${doA} na prova, então ninguém consegue garantir um valor antes.`, 'Posso te mandar o edital com as regras e os cursos participantes?'], {
           alerta: { tipo: 'limite', titulo: 'Pedido de garantia de bolsa', texto: 'A IA não promete bolsa, desconto ou vaga. Se a família insistir numa condição, peça aprovação da gerente.' },
@@ -460,6 +574,12 @@
     }
     if (/edital|inscri|prova/.test(t)) {
       return r(['A inscrição da Prova de Bolsas custa R$ 50, e as regras estão no edital.', 'Te mando o link por aqui?'], { fonte: 'Prova de Bolsas 2027' });
+    }
+    // Turma à noite: a base não tem os horários noturnos, então a IA não inventa (caso da Sandra, que mandou áudio).
+    if (/\ba noite|\bnoturn|depois das (18|19|20)/.test(t)) { // "à noite", mas não "boa noite"
+      return r([`Boa pergunta, ${nome}. Vou confirmar com a coordenação os horários da noite e te respondo ainda hoje.`], {
+        alerta: { tipo: 'sem-base', titulo: 'A base de conhecimento não responde isso', texto: 'A base só tem turmas de manhã e de tarde. A IA sugere confirmar e não promete turma à noite.' }, fonte: null,
+      });
     }
     if (/transporte|\bvan\b|mais cedo|levar|documento|material|apostila|uniforme|estacionamento|lanche/.test(t)) {
       return r([`Boa pergunta, ${nome}. Vou confirmar com a secretaria e te respondo ainda hoje.`], {
@@ -499,6 +619,8 @@
   };
 
   CRM.proximaDaFamilia = function (n) {
+    // Depois da matrícula, a família responde a pesquisa de satisfação.
+    if (n.pesquisa && n.pesquisa.nota == null) return '5. Fomos muito bem atendidos, obrigada!';
     const fila = CRM.S.roteiroFamilia[n.id];
     if (fila && fila.length) return fila.shift();
     const genericas = ['Obrigada pelo retorno!', 'Pode ser no sábado?', 'Qual é o horário das aulas?'];

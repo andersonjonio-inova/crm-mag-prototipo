@@ -60,9 +60,11 @@
 
   function prepFunil() {
     const ui = CRM.S.ui;
-    const filtrado = ui.busca || ui.soMeus;
+    const fl = ui.funilFiltros || {};
+    const filtrado = ui.busca || ui.soMeus || Object.values(fl).some(Boolean);
     ui.busca = '';
     ui.soMeus = false;
+    ui.funilFiltros = { chance: false, esfriando: false, aguardando: false };
     if (filtrado && ui.tela === 'funil') { fecharGaveta(); CRM.render(); } else naTela('funil');
   }
   function prepCard() {
@@ -142,6 +144,8 @@
           texto: 'Matrículas feitas, a meta e a previsão no ritmo das últimas quatro semanas. A parte listrada da barra é a previsão; o traço escuro marca a meta.' },
         { alvo: '#secao-aprovacoes', para: (p) => p.papel === 'manager', opcional: true, titulo: 'Aprovações',
           texto: 'Pedidos de bolsa ou desconto que a equipe encaminhou. Abra o card para aprovar ou recusar: a decisão fica no registro de auditoria.' },
+        { alvo: '#secao-mencoes', opcional: true, se: (p) => CRM.comp.mencoesPara(p, unidadeAtiva()).length > 0, titulo: 'Menções para você',
+          texto: 'Quando alguém da equipe chama você com @ numa nota interna, a conversa aparece aqui até você responder.' },
         { alvo: () => $('.meudia-secao .tarefa .tarefa-principal'), opcional: true, titulo: 'Por que esta família, e por que agora',
           texto: 'Cada item diz por que está na lista e, na faixa azul, o que pesa a favor e contra a matrícula. A IA explica; quem decide é você.' },
         { alvo: () => $('.meudia-secao .tarefa .tarefa-acao'), opcional: true, titulo: 'Um clique para agir',
@@ -159,10 +163,12 @@
           texto: 'Cada coluna é uma etapa, e a linha no alto sobe até a matrícula, marcada em amarelo. Arraste um card para mudar de etapa. Durante o arraste aparece embaixo a área “Perdido”, que pede o motivo da perda.' },
         { alvo: '.coluna:not(.coluna-ganho) .cartao', titulo: 'O card',
           texto: 'Cada card é uma família. Mostra o responsável, o aluno, a chance de matrícula e, no canto, as iniciais de quem atende. Clique no nome para abrir a jornada completa.' },
-        { alvo: '.coluna:not(.coluna-ganho) .cartao .proximo', titulo: 'Próximo passo',
+        { alvo: '.coluna:not(.coluna-ganho) .cartao .proximo', opcional: true, titulo: 'Próximo passo',
           texto: 'O ponto amarelo marca a próxima ação combinada com a família e o prazo dela. Quando o prazo passa, o texto fica vermelho: “atrasado”.' },
         { alvo: '.cartao-frio', opcional: true, se: haEsfriando, titulo: 'Esfriando',
           texto: 'Cada etapa tem um prazo. Se a família fica parada além dele, sem conversa, o card ganha o selo “Esfriando”: é a hora de retomar o contato.' },
+        { alvo: '.funil-visoes', titulo: 'Visões e campos do card',
+          texto: 'Escolha uma visão da equipe, como “Perto de fechar”, ou combine os filtros rápidos e salve a sua. Em “Campos do card”, cada pessoa decide o que o card mostra, com modo compacto. No alto de cada coluna, a soma das mensalidades de referência.' },
         { alvo: '.funil-ferramentas', titulo: 'Buscar e cadastrar',
           texto: (p) => (podeEditar(p)
             ? 'Busque pela família ou pelo aluno, mostre só os seus cards ou cadastre um contato novo. O cadastro pede só nome, WhatsApp, frente e série.'
@@ -176,14 +182,20 @@
       passos: [
         { alvo: '#gaveta .gaveta-cab', lado: 'esquerda', titulo: 'A jornada de uma família',
           texto: 'Abrir um card mostra tudo sobre a família sem sair do funil: frente, aluno, conversa, anotações e histórico.' },
+        { alvo: '#gaveta .nota-topo', lado: 'esquerda', opcional: true, titulo: 'Anotação fixada',
+          texto: 'O que ninguém pode esquecer fica no topo do card e aparece também no funil. Qualquer anotação pode ser fixada ou desafixada.' },
         { alvo: '#gaveta .gaveta-situacao', lado: 'esquerda', titulo: 'Etapa e chance',
           texto: 'Mude a etapa por este campo, que também funciona pelo teclado. A chance de matrícula ajuda a decidir quem atender primeiro.' },
         { alvo: '#gaveta .bloco-proximo', lado: 'esquerda', opcional: true, titulo: 'Próximo passo e follow-up',
           texto: 'Se a família não responder até o prazo, o sistema envia uma mensagem curta de retomada. Você vê o texto antes e pode pausar.' },
+        { alvo: '#gaveta section[aria-labelledby="g-docs"]', lado: 'esquerda', opcional: true, titulo: 'Documentos da matrícula',
+          texto: 'Na etapa final, a lista do que a secretaria já recebeu. O card no funil mostra quantos faltam.' },
         { alvo: '#gaveta section[aria-labelledby="g-ia"]', lado: 'esquerda', titulo: 'Perfil preenchido pela IA',
-          texto: 'A IA lê a conversa e anota série, escola, objetivo e outras informações úteis. É um rascunho: confira antes de usar.' },
+          texto: 'A IA lê a conversa e anota série, escola, objetivo e outras informações. O ✦ marca o que ela preencheu e diz de onde veio, como “lido na mensagem de 12/11, 14h”. Corrija um campo e ele fica com o seu nome: a IA não o troca mais.' },
+        { alvo: '#gaveta [data-acao="resumir"]', lado: 'esquerda', titulo: 'Resumir com a IA',
+          texto: 'Quem é a família, o que procura, o que pede atenção e o próximo passo, em poucas linhas. Na transferência entre unidades, o resumo vai junto.' },
         { alvo: '#gaveta section[aria-labelledby="g-tempo"]', lado: 'esquerda', titulo: 'Linha do tempo',
-          texto: 'Cada mudança fica registrada com quem fez e quando. As anotações, logo acima, ficam visíveis para a equipe da unidade.' },
+          texto: 'Cada evento mostra quem fez: o nome da pessoa, a IA ou o sistema, no automático. Use os filtros para ver só o que a IA fez.' },
         { alvo: '#gaveta .gaveta-rodape', lado: 'esquerda', opcional: true, titulo: 'Fechar a jornada',
           texto: (p) => (ehGestao(p)
             ? 'Registre a matrícula, marque como perdido (o motivo é obrigatório) ou troque de frente, o que não conta como perda. A gerência também transfere a família para outra unidade, com registro na auditoria.'
@@ -204,7 +216,11 @@
         { alvo: '.assistencia', preparar: prepSugestao, opcional: true, lado: 'esquerda', titulo: 'Revise antes de enviar',
           texto: 'Cada mensagem da sugestão pode ser editada. Se a família pedir bolsa, desconto ou vaga garantida, a IA não promete nada: mostra um alerta e oferece pedir a aprovação da gerente.' },
         { alvo: '.compositor', opcional: true, titulo: 'Escrever e responder',
-          texto: 'Enter envia e Shift+Enter quebra a linha. As respostas rápidas trazem textos prontos, aprovados pela coordenação.' },
+          texto: 'Enter envia e Shift+Enter quebra a linha. Áudios da família chegam com a transcrição, e a IA lê o que foi dito.' },
+        { alvo: '.compositor-modos', opcional: true, titulo: 'Nota interna',
+          texto: 'Em “Nota interna”, você escreve para a equipe, e a família não vê. Chame alguém com @: a pessoa vê a menção no Meu dia.' },
+        { alvo: '.rapidas', opcional: true, titulo: 'Respostas rápidas',
+          texto: 'Textos prontos e arquivos aprovados pela coordenação: o edital em PDF, o vídeo da unidade e o folder do Turbo.' },
       ],
     },
     {
@@ -267,6 +283,10 @@
           texto: 'Quando um número cadastrado numa unidade já existe na outra, só a diretoria recebe o aviso, com o telefone mascarado.' },
         { alvo: '.painel-subtitulo + .kpis', titulo: 'Os números do período',
           texto: 'Leads captados, matrículas, conversão e tempo até a matrícula. As setas comparam com o período anterior.' },
+        { alvo: 'section[aria-labelledby="g-custo-t"]', titulo: 'Custo por matrícula',
+          texto: 'Ao lado da conversão por origem, quanto custou cada matrícula em cada canal. O investimento é de exemplo; no produto, vem do que a MAG lança por mês.' },
+        { alvo: 'section[aria-labelledby="g-satisfacao-t"]', titulo: 'Satisfação',
+          texto: 'Depois de cada matrícula, a família responde de 1 a 5 pelo WhatsApp. Aqui ficam a média, as notas e quantas famílias responderam.' },
         { alvo: 'section[aria-labelledby="g-abandono-t"]', titulo: 'Onde as famílias desistem',
           texto: 'Mostra quantos leads chegam a cada etapa, frente por frente. A etapa com a maior queda ganha um alerta.' },
         { alvo: 'section[aria-labelledby="g-gargalos-t"]', titulo: 'Gargalos',

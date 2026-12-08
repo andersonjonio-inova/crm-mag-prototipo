@@ -34,6 +34,11 @@
     celular: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.5h2"/>',
     cadeado: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
     seta: '<path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5"/>',
+    pino: '<path d="M9 3.5h6l-1 5 3 3v1.5H7v-1.5l3-3z"/><path d="M12 13v7.5"/>',
+    documento: '<path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5V8h4M9 12h6M9 15.5h6"/>',
+    clipe: '<path d="M16.5 7.5l-7 7a2 2 0 0 0 2.8 2.8l7.4-7.4a4 4 0 0 0-5.7-5.7L6.6 11.6a6 6 0 0 0 8.5 8.5l5.4-5.4"/>',
+    play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+    relogio: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   };
   CRM.icone = (nome, tam) => `<svg class="icone" viewBox="0 0 24 24" width="${tam || 20}" height="${tam || 20}" aria-hidden="true" focusable="false">${ICONES[nome] || ''}</svg>`;
   const icone = CRM.icone;
@@ -184,21 +189,25 @@
         <div class="cartao-topo"><button type="button" class="cartao-nome" data-acao="abrir-negocio" data-id="${n.id}">${esc(c.responsavel)}</button></div>
         <p class="cartao-aluno">${esc(aluno)}</p>
         <p class="cartao-ganho-info">Matrícula ${esc(CRM.rel(n.ganhoEm))}${n.motivoGanho ? `. ${esc(n.motivoGanho)}` : ''}</p>
+        ${CRM.comp.seloDocumentosHTML(n) ? `<div class="selos">${CRM.comp.seloDocumentosHTML(n)}</div>` : ''}
       </article>`;
     }
-    return `<article class="cartao ${esfr ? 'cartao-frio' : ''}" data-id="${n.id}" data-acao="abrir-negocio" ${arrastavel ? 'draggable="true"' : ''}>
+    // Cada pessoa escolhe os campos do card (CRM.comp.mostra); o modo compacto deixa só o essencial.
+    const m = CRM.comp.mostra;
+    const alertas = m('alertas') ? `${esfr ? `<span class="selo selo-frio">${icone('frio', 14)}Esfriando ${esc(CRM.rel(CRM.ultimaAtividade(n)))}</span>` : ''}
+        ${n.aguardandoAprovacao ? '<span class="selo selo-aprovacao">Aguardando aprovação</span>' : ''}
+        ${CRM.S.mensagens[n.id] && CRM.aguardandoEquipe(n) ? '<span class="selo selo-resposta">Família aguardando</span>' : ''}` : '';
+    const selos = `${m('chance') ? `<span class="selo selo-chance-${n.chance}">${rotuloChance(n.chance)}</span>` : ''}${alertas}${CRM.comp.seloDocumentosHTML(n)}`;
+    return `<article class="cartao ${esfr ? 'cartao-frio' : ''} ${CRM.comp.compacto() ? 'cartao-compacto' : ''}" data-id="${n.id}" data-acao="abrir-negocio" ${arrastavel ? 'draggable="true"' : ''}>
       <div class="cartao-topo">
         <button type="button" class="cartao-nome" data-acao="abrir-negocio" data-id="${n.id}">${esc(c.responsavel)}</button>
-        <span class="avatar" title="Atendido por ${esc(n.dono || 'ninguém ainda')}">${esc(n.dono ? iniciais(n.dono) : '?')}<span class="visualmente-oculto">Atendido por ${esc(n.dono || 'ninguém ainda')}</span></span>
+        ${m('dono') ? `<span class="avatar" title="Atendido por ${esc(n.dono || 'ninguém ainda')}">${esc(n.dono ? iniciais(n.dono) : '?')}<span class="visualmente-oculto">Atendido por ${esc(n.dono || 'ninguém ainda')}</span></span>` : ''}
       </div>
-      <p class="cartao-aluno">${esc(aluno)}</p>
-      <div class="selos">
-        <span class="selo selo-chance-${n.chance}">${rotuloChance(n.chance)}</span>
-        ${esfr ? `<span class="selo selo-frio">${icone('frio', 14)}Esfriando ${esc(CRM.rel(CRM.ultimaAtividade(n)))}</span>` : ''}
-        ${n.aguardandoAprovacao ? '<span class="selo selo-aprovacao">Aguardando aprovação</span>' : ''}
-        ${CRM.S.mensagens[n.id] && CRM.aguardandoEquipe(n) ? '<span class="selo selo-resposta">Família aguardando</span>' : ''}
-      </div>
-      ${textoProximo(n)}
+      ${m('aluno') ? `<p class="cartao-aluno">${esc(aluno)}</p>` : ''}
+      ${CRM.comp.fixadaCardHTML(n)}
+      ${selos.trim() ? `<div class="selos">${selos}</div>` : ''}
+      ${CRM.comp.extrasCardHTML(n)}
+      ${m('proximo') ? textoProximo(n) : ''}
     </article>`;
   }
 
@@ -216,7 +225,9 @@
       return CRM.norm(c.responsavel + ' ' + c.aluno).includes(termo);
     };
     const daFrente = daUnidade.filter((n) => n.frente === f.id && filtra(n));
-    const abertos = daFrente.filter((n) => n.status === 'aberto');
+    const abertosTodos = daFrente.filter((n) => n.status === 'aberto');
+    // Filtros rápidos e visões salvas valem para os cards em aberto.
+    const abertos = abertosTodos.filter(CRM.comp.filtrarFunil);
     const ganhos = daFrente.filter((n) => n.status === 'ganho' && n.ganhoEm > Date.now() - 14 * DIA).sort((a, b) => b.ganhoEm - a.ganhoEm);
     const arrastavel = podeEditar(p);
     const ordem = (a, b) => (CRM.aguardandoEquipe(b) - CRM.aguardandoEquipe(a)) || (a.proximo && b.proximo ? a.proximo.em - b.proximo.em : 0);
@@ -226,6 +237,7 @@
       const lista = e.ganho ? ganhos : abertos.filter((n) => n.etapa === i).sort(ordem);
       return `<section class="coluna ${e.ganho ? 'coluna-ganho' : ''}" aria-labelledby="col-${i}">
         <header class="coluna-cab"><h2 id="col-${i}">${esc(e.nome)}</h2><span class="coluna-qtd">${e.ganho ? `${lista.length} nos últimos 14 dias` : plural(lista.length)}</span></header>
+        ${CRM.comp.somaColunaHTML(lista, e.ganho)}
         <div class="coluna-corpo" data-etapa="${i}" ${arrastavel ? 'data-soltar="1"' : ''}>
           ${lista.map((n) => cartao(n, arrastavel)).join('') || `<p class="coluna-vazia">${e.ganho ? 'Arraste para cá quando a família fechar a matrícula.' : 'Nenhum card nesta etapa.'}</p>`}
         </div>
@@ -246,7 +258,8 @@
           ${podeEditar(p) ? '<button type="button" class="btn-primario" data-acao="novo-contato">Novo contato</button>' : ''}
         </div>
       </div>
-      <p class="dica-funil">Arraste os cards entre as etapas, ou abra o card e use “Mover para”. ${f.lead === 'Candidato' ? 'Nesta frente, o lead se chama candidato.' : 'Nesta frente, o lead se chama família.'}</p>
+      ${CRM.comp.barraVisoesHTML({ mostrando: abertos.length, total: abertosTodos.length })}
+      <p class="dica-funil">Arraste os cards entre as etapas, ou abra o card e use “Mover para”. ${f.lead === 'Candidato' ? 'Nesta frente, o lead se chama candidato.' : 'Nesta frente, o lead se chama família.'} A soma de cada coluna usa mensalidades de referência, valores de exemplo.</p>
       <div class="quadro" id="quadro">
         <svg class="percurso" aria-hidden="true" focusable="false" height="36"></svg>
         <div class="quadro-colunas">${colunas}</div>
@@ -318,17 +331,6 @@
 
   /* =================== Painel do negócio (gaveta) =================== */
 
-  function linhaDoTempo(n) {
-    const f = frente(n.frente);
-    const itens = [{ em: n.criadoEm, texto: `Entrou por ${n.origem}.`, por: null }];
-    n.historico.slice(1).forEach((h) => itens.push({ em: h.em, texto: `Etapa: ${f.etapas[h.etapa] ? f.etapas[h.etapa].nome : 'etapa anterior'}.`, por: h.por || n.dono }));
-    n.eventos.forEach((e) => itens.push(e));
-    n.notas.forEach((x) => itens.push({ em: x.em, texto: 'Anotação adicionada.', por: x.por }));
-    if (n.status === 'perdido' && !n.eventos.some((e) => /perdido/.test(e.texto))) itens.push({ em: n.perdidoEm, texto: `Marcado como perdido: ${n.motivoPerda}.`, por: n.dono });
-    if (n.status === 'ganho' && !n.eventos.some((e) => /Matrícula/.test(e.texto))) itens.push({ em: n.ganhoEm, texto: 'Matrícula registrada.', por: n.dono });
-    return itens.sort((a, b) => b.em - a.em);
-  }
-
   function gavetaHTML(n) {
     const p = perfil();
     const c = contato(n.contatoId);
@@ -349,6 +351,7 @@
       </div>
 
       <div class="gaveta-corpo">
+        ${CRM.comp.fixadaTopoHTML(n)}
         <div class="gaveta-situacao">
           ${aberto && podeEditar(p) ? `<label class="campo campo-linha">Mover para
             <select data-change="mover-etapa" data-id="${n.id}">${f.etapas.map((e, i) => `<option value="${i}" ${i === n.etapa ? 'selected' : ''}>${esc(e.nome)}</option>`).join('')}</select>
@@ -362,8 +365,11 @@
         ${n.aguardandoAprovacao ? `<div class="aprovacao" role="status">
           <p><strong>Aguardando aprovação da gerência:</strong> ${esc(n.aguardandoAprovacao)}.</p>
           ${ehGestao(p) ? `<div class="acoes-linha"><button type="button" class="btn-primario" data-acao="aprovar" data-id="${n.id}">Aprovar</button><button type="button" class="btn" data-acao="recusar" data-id="${n.id}">Recusar</button></div>`
-            : `<p class="nota">${esc(D.GERENTE[n.unidade])} recebeu o pedido. A IA não oferece nada até a decisão.</p>`}
+            : `<p class="nota">${esc(D.GERENTE[n.unidade])} recebeu o pedido pelo WhatsApp. A IA não oferece nada até a decisão.</p>
+              <button type="button" class="btn-texto" data-acao="ver-whats-aprovacao" data-id="${n.id}">${icone('celular', 16)}Ver o pedido no WhatsApp de ${esc(primeiroNome(D.GERENTE[n.unidade]))}</button>`}
         </div>` : ''}
+        ${!n.aguardandoAprovacao && n.decisao ? `<p class="decisao decisao-${n.decisao.aprovado ? 'ok' : 'nao'}">${icone(n.decisao.aprovado ? 'ok' : 'falha', 16)}<span><strong>${n.decisao.aprovado ? 'Aprovado' : 'Recusado'} por ${esc(n.decisao.por)}${n.decisao.via === 'WhatsApp' ? ' pelo WhatsApp' : ''}</strong>, ${esc(CRM.quando(n.decisao.em))}: ${esc(n.decisao.texto)}</span></p>` : ''}
+        ${CRM.comp.pesquisaHTML(n)}
 
         ${aberto ? `<section class="bloco-proximo" aria-labelledby="g-prox">
           <h3 id="g-prox">Próximo passo</h3>
@@ -377,31 +383,30 @@
           </div>`) : ''}
         </section>` : ''}
 
+        ${CRM.comp.documentosHTML(n)}
+
         <section aria-labelledby="g-ia">
           <h3 id="g-ia">${icone('ia', 16)} Perfil preenchido pela IA</h3>
-          <dl class="perfil-ia">${CRM.perfilIA(n).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-          <p class="nota">A IA preenche a partir da conversa. Confira antes de usar.</p>
+          ${CRM.comp.perfilHTML(n)}
         </section>
 
         <section aria-labelledby="g-notas">
           <h3 id="g-notas">Anotações</h3>
-          ${n.notas.length ? `<ul class="notas">${n.notas.map((x) => `<li><p>${esc(x.texto)}</p><p class="meta">${esc(x.por)}, ${esc(CRM.quando(x.em))}</p></li>`).join('')}</ul>` : '<p class="vazio-curto">Sem anotações.</p>'}
-          ${podeEditar(p) ? `<form class="form-nota" data-form="nota" data-id="${n.id}">
-            <label class="visualmente-oculto" for="nota-${n.id}">Nova anotação</label>
-            <textarea id="nota-${n.id}" name="texto" rows="2" placeholder="Escreva uma anotação para a equipe"></textarea>
-            <button type="submit" class="btn">Salvar anotação</button>
-          </form>` : ''}
+          ${CRM.comp.notasHTML(n)}
         </section>
 
         <section aria-labelledby="g-conv">
           <h3 id="g-conv">Conversa</h3>
-          <ol class="mini-conversa">${msgs.slice(-3).map((m) => `<li class="mini-${m.de}"><span class="meta">${m.de === 'familia' ? esc(primeiroNome(c.responsavel)) : m.de === 'equipe' ? esc(primeiroNome(m.por || '')) : 'Sistema'}, ${esc(CRM.quando(m.em))}</span> ${esc(m.texto)}</li>`).join('')}</ol>
-          <button type="button" class="btn" data-acao="abrir-conversa" data-id="${n.id}">${icone('conversas', 16)}Abrir conversa</button>
+          <ol class="mini-conversa">${msgs.slice(-3).map((m) => `<li class="mini-${m.de}"><span class="meta">${m.de === 'familia' ? esc(primeiroNome(c.responsavel)) : m.de === 'equipe' ? esc(primeiroNome(m.por || '')) : m.de === 'interna' ? 'Nota interna de ' + esc(primeiroNome(m.por || '')) : 'Sistema'}, ${esc(CRM.quando(m.em))}</span> ${esc(CRM.textoMsg(m))}</li>`).join('')}</ol>
+          <div class="acoes-linha">
+            <button type="button" class="btn" data-acao="abrir-conversa" data-id="${n.id}">${icone('conversas', 16)}Abrir conversa</button>
+            <button type="button" class="btn" data-acao="resumir" data-id="${n.id}">${icone('ia', 16)}Resumir com a IA</button>
+          </div>
         </section>
 
         <section aria-labelledby="g-tempo">
           <h3 id="g-tempo">Linha do tempo</h3>
-          <ol class="linha-tempo">${linhaDoTempo(n).map((e) => `<li><p>${esc(e.texto)}</p><p class="meta">${e.por ? esc(e.por) + ', ' : ''}${esc(CRM.quando(e.em))}</p></li>`).join('')}</ol>
+          ${CRM.comp.linhaDoTempoHTML(n)}
         </section>
 
         <section aria-labelledby="g-contato">
@@ -468,11 +473,15 @@
 
   function abrirGavetaCom(n) {
     const g = $('#gaveta');
+    const rolagem = g.open && g.dataset.id === n.id && $('.gaveta-corpo', g) ? $('.gaveta-corpo', g).scrollTop : 0;
     g.innerHTML = gavetaHTML(n);
     g.setAttribute('aria-labelledby', 'gaveta-titulo');
     g.dataset.id = n.id;
     if (!g.open) g.showModal();
+    // Ao redesenhar o mesmo card (anotação, documento, correção), a gaveta fica onde a pessoa estava.
+    if (rolagem) $('.gaveta-corpo', g).scrollTop = rolagem;
   }
+  CRM.dialogo = dialogo;
 
   CRM.ui = {
     // Usadas pelo guia: abrir uma conversa já na visão certa (no celular, lista ou conversa) e saber se há sugestão na tela.
@@ -487,6 +496,11 @@
       if (!n) return avisar('Este negócio não está disponível para você nesta unidade.');
       abrirGavetaCom(n);
       CRM.salvar();
+    },
+    // Redesenha a gaveta aberta depois de uma mudança feita por outro módulo (anotação, documento, correção).
+    atualizarGaveta(n) {
+      const g = $('#gaveta');
+      if (g.open && g.dataset.id === n.id) abrirGavetaCom(n);
     },
     perder(id) {
       const n = CRM.abrirNegocio(id);
@@ -516,12 +530,13 @@
       const c = contato(n.contatoId);
       dialogo({
         titulo: `Registrar matrícula de ${c.aluno || primeiroNome(c.responsavel) + ' (aluno a confirmar)'}`,
+        aviso: CRM.comp.avisoDocumentos(n),
         corpo: `<label class="campo">O que decidiu a matrícula? (opcional)
           <select name="motivo"><option value="">Prefiro não informar</option>${D.MOTIVOS_GANHO.map((m) => `<option>${esc(m)}</option>`).join('')}</select></label>`,
         confirmar: 'Registrar matrícula',
         aoConfirmar: (fd) => {
           CRM.ganhar(n, fd.get('motivo'));
-          depoisDeMudar(n, `Matrícula de ${c.aluno || 'aluno de ' + c.responsavel} registrada.`, true);
+          depoisDeMudar(n, `Matrícula de ${c.aluno || 'aluno de ' + c.responsavel} registrada. A pesquisa de satisfação foi enviada à família.`, true);
           if (CRM.avisoMatricula) CRM.avisoMatricula(n);
           return null;
         },
@@ -555,13 +570,15 @@
         titulo: `Transferir ${c.responsavel} de unidade`,
         aviso: 'Função a desenvolver. No protótipo, serve para validar o fluxo: a transferência fica no registro de auditoria e a unidade de origem deixa de ver a família.',
         corpo: `<label class="campo">Unidade de destino<select name="destino">${destinos.map((u) => `<option value="${u.id}">${esc(u.nome)}</option>`).join('')}</select></label>
-          <label class="campo">Motivo<select name="motivo"><option>A família mudou de bairro</option><option>A família prefere a outra unidade</option><option>A turma só existe na outra unidade</option></select></label>`,
-        confirmar: 'Transferir',
+          <label class="campo">Motivo<select name="motivo"><option>A família mudou de bairro</option><option>A família prefere a outra unidade</option><option>A turma só existe na outra unidade</option></select></label>
+          ${CRM.comp.passagemHTML(n)}`,
+        confirmar: 'Transferir com o resumo',
         aoConfirmar: (fd) => {
+          CRM.comp.salvarPassagem(n, fd.get('destino'));
           CRM.transferirUnidade(n, fd.get('destino'), fd.get('motivo'));
           $('#gaveta').close();
           CRM.render();
-          avisar(`${c.responsavel} foi para o ${unidade(fd.get('destino')).nome}. A gerência de lá distribui o atendimento.`);
+          avisar(`${c.responsavel} foi para o ${unidade(fd.get('destino')).nome}, com o resumo da IA fixado no card. A gerência de lá distribui o atendimento.`);
           return null;
         },
       });
@@ -620,10 +637,10 @@
     const ui = CRM.S.ui;
     const candidatos = CRM.negociosDaUnidade(p, u).filter((n) => n.status === 'aberto' || (n.status === 'ganho' && n.ganhoEm > Date.now() - 7 * DIA));
     let itens = candidatos.map((n) => ({ n, msgs: CRM.mensagensDe(n) })).filter((x) => x.msgs.length);
-    if (ui.filtroConversas === 'aguardando') itens = itens.filter((x) => x.msgs[x.msgs.length - 1].de === 'familia');
+    if (ui.filtroConversas === 'aguardando') itens = itens.filter((x) => CRM.aguardandoEquipe(x.n));
     if (ui.filtroConversas === 'meus') itens = itens.filter((x) => x.n.dono === p.nome);
-    // A lista mostra e ordena pela última fala de pessoa (família ou equipe), não pelos avisos do sistema.
-    const ultimaFala = (msgs) => [...msgs].reverse().find((m) => m.de !== 'sistema') || msgs[msgs.length - 1];
+    // A lista mostra e ordena pela última fala com a família, sem os avisos do sistema e sem as notas internas.
+    const ultimaFala = (msgs) => [...msgs].reverse().find((m) => m.de === 'familia' || m.de === 'equipe') || msgs[msgs.length - 1];
     itens.sort((a, b) => ultimaFala(b.msgs).em - ultimaFala(a.msgs).em);
     let atual = CRM.abrirNegocio(ui.conversa);
     if (!atual || !itens.some((x) => x.n.id === atual.id)) atual = itens.length ? itens[0].n : null;
@@ -636,12 +653,12 @@
       <ul>${itens.map(({ n, msgs }) => {
         const c = contato(n.contatoId);
         const ultima = ultimaFala(msgs);
-        const aguardando = msgs[msgs.length - 1].de === 'familia';
+        const aguardando = CRM.aguardandoEquipe(n);
         return `<li><button type="button" class="item-conversa" data-acao="selecionar-conversa" data-id="${n.id}" ${atual && atual.id === n.id ? 'aria-current="true"' : ''}>
           <span class="avatar" aria-hidden="true">${esc(iniciais(c.responsavel))}</span>
           <span class="item-conversa-texto">
             <span class="item-conversa-linha"><span class="item-conversa-nome">${esc(c.responsavel)}</span><span class="item-conversa-hora">${esc(CRM.rel(ultima.em))}</span></span>
-            <span class="item-conversa-previa">${ultima.de === 'equipe' ? 'Você: ' : ''}${esc(ultima.texto)}</span>
+            <span class="item-conversa-previa">${ultima.de === 'equipe' ? 'Você: ' : ''}${esc(CRM.textoMsg(ultima))}</span>
             <span class="item-conversa-linha"><span class="item-conversa-frente">${esc(frente(n.frente).curto)}</span>${aguardando ? '<span class="selo selo-resposta">Aguardando você</span>' : ''}</span>
           </span>
         </button></li>`;
@@ -656,9 +673,10 @@
     const sug = transitorio.sugestao && transitorio.sugestao.negocioId === atual.id ? transitorio.sugestao : null;
     const bolhas = msgs.map((m) => {
       if (m.de === 'sistema') return `<li class="msg-sistema"><span>${esc(m.texto)}</span> <span class="meta">${esc(CRM.quando(m.em))}</span></li>`;
+      if (m.de === 'interna') return CRM.comp.notaInternaHTML(m);
       const equipe = m.de === 'equipe';
       return `<li class="msg ${equipe ? 'msg-equipe' : 'msg-familia'}">
-        <div class="bolha ${equipe ? 'bolha-equipe' : 'bolha-familia'}">${esc(m.texto)}</div>
+        <div class="bolha ${equipe ? 'bolha-equipe' : 'bolha-familia'}${m.audio ? ' bolha-audio' : ''}${m.anexo ? ' bolha-anexo' : ''}">${CRM.comp.conteudoBolha(m)}</div>
         <p class="meta">${equipe ? esc(m.por || '') + ', ' : ''}${esc(CRM.quando(m.em))}${m.ia ? ` <span class="marca-ia">${icone('ia', 12)}${m.editada ? 'sugestão da IA, ajustada' : 'sugestão da IA'}</span>` : ''}</p>
       </li>`;
     }).join('');
@@ -691,20 +709,7 @@
         </header>
         <ol class="mensagens" id="mensagens" aria-live="polite">${bolhas}${transitorio.digitando ? `<li class="msg msg-familia"><div class="bolha bolha-familia digitando">${esc(primeiroNome(c.responsavel))} está digitando…</div></li>` : ''}</ol>
         ${assistencia}
-        ${podeEditar(p) ? `<form class="compositor" data-form="mensagem">
-          <label class="visualmente-oculto" for="texto-msg">Mensagem para ${esc(c.responsavel)}</label>
-          <textarea id="texto-msg" name="texto" rows="2" placeholder="Escreva uma mensagem"></textarea>
-          <div class="compositor-acoes">
-            <button type="button" class="btn" data-acao="sugerir" ${transitorio.gerando ? 'disabled' : ''}>${icone('ia', 16)}Sugerir resposta</button>
-            <label class="visualmente-oculto" for="rapidas">Respostas rápidas</label>
-            <select id="rapidas" data-change="resposta-rapida"><option value="">Respostas rápidas</option>
-              <option>Vou te enviar o edital da Prova de Bolsas com todas as regras.</option>
-              <option>Posso agendar uma visita para você conhecer a unidade?</option>
-              <option>Obrigada pelo retorno! Qualquer dúvida, é só chamar por aqui.</option>
-            </select>
-            <button type="submit" class="btn-primario">Enviar</button>
-          </div>
-        </form>` : ''}
+        ${podeEditar(p) ? CRM.comp.compositorHTML(atual, c, transitorio.gerando) : ''}
         <p class="simulacao"><button type="button" class="btn-texto" data-acao="simular-familia" ${transitorio.digitando ? 'disabled' : ''}>Simular resposta da família</button> <span>Só para a apresentação: no produto, as mensagens chegam pelo WhatsApp.</span></p>
       </section>
     </div>`;
@@ -852,7 +857,8 @@
       const n = CRM.abrirNegocio(s.negocioId);
       CRM.pedirAprovacao(n, s.assunto);
       CRM.render();
-      avisar(`Pedido enviado para ${D.GERENTE[n.unidade]}. Você pode enviar a resposta neutra enquanto isso.`);
+      // O pedido chega no WhatsApp da gerente; a resposta dela volta para a conversa.
+      CRM.comp.abrirCelularAprovacao(n);
     },
     'simular-familia': () => {
       const n = CRM.abrirNegocio(CRM.S.ui.conversa);
@@ -917,11 +923,6 @@
       if (etapa === CRM.etapaGanho(f)) { el.value = n.etapa; return CRM.ui.ganhar(n.id); }
       if (CRM.mover(n, etapa)) depoisDeMudar(n, `Movido para “${f.etapas[etapa].nome}”.`, true);
     },
-    'resposta-rapida': (el) => {
-      const t = $('#texto-msg');
-      if (el.value && t) { t.value = el.value; t.focus(); }
-      el.value = '';
-    },
     'filtro-periodo': (el) => { CRM.S.ui.filtro.periodo = +el.value; CRM.salvar(); CRM.render(); },
     'filtro-unidade': (el) => { CRM.S.ui.filtro.unidade = el.value; CRM.salvar(); CRM.render(); },
     'filtro-frente': (el) => { CRM.S.ui.filtro.frente = el.value; CRM.salvar(); CRM.render(); },
@@ -961,12 +962,14 @@
   };
 
   const formularios = {
+    // Responder à família (com arquivo das respostas rápidas) ou salvar nota interna com @menção.
     mensagem: (form) => {
-      const texto = form.texto.value.trim();
-      if (!texto) return;
       const n = CRM.abrirNegocio(CRM.S.ui.conversa);
-      CRM.enviarMensagens(n, [texto]);
+      if (!n) return;
+      const r = CRM.comp.enviarDoCompositor(n, form.texto.value.trim());
+      if (!r) return;
       CRM.render();
+      if (r.aviso) avisar(r.aviso);
       const t = $('#texto-msg');
       if (t) t.focus();
     },
