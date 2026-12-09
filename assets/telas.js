@@ -61,6 +61,7 @@
     const ui = CRM.S.ui;
     if (dest.perfil) {
       ui.entrou = true;
+      CRM.entrada.marcarSessao(true);
       ui.perfilId = dest.perfil;
       const p = perfil();
       if (!p.unidades.includes(ui.unidade)) ui.unidade = p.unidades[0];

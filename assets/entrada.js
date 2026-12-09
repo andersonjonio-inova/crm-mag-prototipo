@@ -390,6 +390,12 @@
   const ondeAtua = (p) => (p.unidades.length > 1 ? 'Todas as unidades' : unidade(p.unidades[0]).curto);
   let emFoco = null;
 
+  // Cada visita começa pela página de entrada. Recarregar a mesma aba mantém a pessoa dentro.
+  const SESSAO = 'crmag-entrou';
+  const naSessao = () => { try { return sessionStorage.getItem(SESSAO) === '1'; } catch (e) { return false; } };
+  const marcarSessao = (sim) => { try { if (sim) sessionStorage.setItem(SESSAO, '1'); else sessionStorage.removeItem(SESSAO); } catch (e) { /* navegação privada */ } };
+  if (!naSessao()) CRM.S.ui.entrou = false;
+
   function detalheHTML(p) {
     const r = D.PAPEIS[p.papel];
     return `<p class="entrada-rotulo">O que ${esc(primeiroNome(p.nome))} vê e faz</p>
@@ -456,7 +462,7 @@
     caixa.addEventListener('focusin', focar);
   }
 
-  CRM.entrada = { html: entradaHTML };
+  CRM.entrada = { html: entradaHTML, marcarSessao };
 
   /* =================== Ações =================== */
 
@@ -473,6 +479,7 @@
     'entrar-conta': () => CRM.avisar('No protótipo não há senha: escolha uma pessoa em “Entrar como…”. No sistema, este botão abre o login da equipe.'),
     sair: () => {
       CRM.S.ui.entrou = false;
+      marcarSessao(false);
       emFoco = CRM.S.ui.perfilId;
       if (CRM.fecharRoteiro) CRM.fecharRoteiro();
       ['#gaveta', '#dialogo', '#guia'].forEach((s) => { const d = $(s); if (d && d.open) d.close(); });
