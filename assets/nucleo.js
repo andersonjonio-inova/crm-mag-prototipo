@@ -18,6 +18,7 @@
     conversa: 'd-patricia', filtroConversas: 'todas', buscaContatos: '', limiteContatos: 40,
     filtro: { periodo: 30, unidade: 'todas', frente: 'todas' }, campanhaEditando: null,
     agendaSemana: 0, agendaSoMeus: false,
+    entrou: false, filtroAprovacoes: 'pendentes',
     visao: 'todos', funilFiltros: { chance: false, esfriando: false, aguardando: false, turmas: false },
   });
   function estadoNovo() {
@@ -417,10 +418,11 @@
     x[campo] = (x[campo] || 0) + 1;
     CRM.salvar();
   };
-  CRM.pedirAprovacao = function (n, assunto) {
+  // detalhe: a frase com que a equipe conta o pedido, quando ele nasce no card (tela Aprovações).
+  CRM.pedirAprovacao = function (n, assunto, detalhe) {
     n.aguardandoAprovacao = assunto;
-    n.pedidoAprovacao = { assunto, por: perfil().nome, em: Date.now() };
-    evento(n, `Pediu aprovação da gerência: ${assunto}.`);
+    n.pedidoAprovacao = { assunto, detalhe: detalhe || '', por: perfil().nome, em: Date.now() };
+    evento(n, `Pediu aprovação da gerência: ${assunto}.${detalhe ? ' ' + detalhe : ''}`);
     auditar(`Pedido de aprovação: ${assunto}`, `Negócio ${n.id}`, n.unidade);
     CRM.salvar();
   };
@@ -438,6 +440,12 @@
       familiaAprovada: (nome) => [`${nome}, conversei com a coordenação: para irmãos, conseguimos 10% de desconto na mensalidade de 2027.`, 'Quer que eu atualize a proposta com esse desconto?'],
       familiaRecusada: (nome, doA, gerente) => [`${nome}, conversei com a coordenação e, por enquanto, não temos desconto além da proposta.`, `Quer marcar uma conversa com ${artigo(GENERO_EQUIPE[gerente])} ${primeiroNome(gerente)} sobre as formas de pagamento?`],
     },
+    'reserva de vaga': {
+      aprova: 'Pode segurar a vaga por 5 dias, sem custo. Depois disso, ela volta para a lista.',
+      recusa: 'Não dá para segurar a vaga sem a matrícula. Explique que as vagas seguem a ordem de matrícula.',
+      familiaAprovada: (nome) => [`${nome}, conversei com a coordenação: conseguimos segurar a vaga por 5 dias, sem custo.`, 'Posso anotar a reserva no seu nome?'],
+      familiaRecusada: (nome) => [`${nome}, conversei com a coordenação: as vagas seguem a ordem de matrícula, então não conseguimos reservar antes.`, 'Quer que eu te avise se a turma estiver perto de fechar?'],
+    },
   };
   CRM.CONDICOES = CONDICOES;
   // info: { texto, via: 'WhatsApp' | 'CRM', por }. A decisão fica no card e orienta a próxima sugestão da IA.
@@ -448,7 +456,7 @@
     const cond = CONDICOES[assunto];
     const texto = i.texto || (cond ? (aprovado ? cond.aprova : cond.recusa) : '');
     n.aguardandoAprovacao = false;
-    n.decisao = { aprovado, assunto, texto, em: Date.now(), por, via: i.via || 'CRM' };
+    n.decisao = { aprovado, assunto, texto, paraFamilia: i.paraFamilia || null, em: Date.now(), por, via: i.via || 'CRM' };
     evento(n, `${aprovado ? 'Aprovou' : 'Recusou'}: ${assunto}${i.via === 'WhatsApp' ? ', pelo WhatsApp' : ''}.`, { por });
     auditar(`${aprovado ? 'Aprovação' : 'Recusa'}: ${assunto}${i.via === 'WhatsApp' ? ' (pelo WhatsApp)' : ''}`, `Negócio ${n.id}`, n.unidade, por);
     // A decisão volta para a conversa como nota interna: a equipe vê, a família não.
@@ -575,6 +583,14 @@
       // Depois da decisão da gerência, a IA oferece só o que foi aprovado (ou explica a recusa).
       const assunto = /bolsa|50 ?%|garantid/.test(t) ? 'condição de bolsa' : 'pedido de desconto';
       const dec = !o.mensagens && n.decisao && n.decisao.assunto === assunto && Date.now() - n.decisao.em < 7 * DIA ? n.decisao : null;
+      // A gerência escreveu, em Aprovações, o texto que pode ir para a família: a IA sugere só ele.
+      if (dec && dec.paraFamilia) {
+        const quemEscreveu = `${dec.por}, ${quando(dec.em)}`;
+        return r([dec.paraFamilia], {
+          alerta: { tipo: dec.aprovado ? 'aprovado' : 'recusado', titulo: dec.aprovado ? 'Condição aprovada pela gerência' : 'Pedido recusado pela gerência', texto: `${quemEscreveu}. A IA usa o texto que a gerência escreveu, sem acrescentar condição.` },
+          fonte: 'Decisão da gerência',
+        });
+      }
       if (dec && CONDICOES[assunto]) {
         const cond = CONDICOES[assunto];
         const quem = `${dec.por}${dec.via === 'WhatsApp' ? ' pelo WhatsApp' : ''}, ${quando(dec.em)}`;

@@ -388,7 +388,7 @@
     if (equipe) {
       secoes.push({
         id: 'aprovacoes', titulo: 'Aprovações pendentes', vazio: 'Nenhum pedido esperando você.',
-        itens: pega(abertos.filter((n) => n.aguardandoAprovacao).map((n) => ({ n, motivo: `Pede aprovação: ${n.aguardandoAprovacao}. A IA não oferece nada até a sua decisão.`, acao: ['abrir-negocio', 'Decidir'] }))),
+        itens: pega(abertos.filter((n) => n.aguardandoAprovacao).map((n) => ({ n, motivo: `Pede aprovação: ${n.aguardandoAprovacao}. A IA não oferece nada até a sua decisão.`, acao: ['ir-aprovacoes', 'Decidir'] }))),
       });
     }
     // Notas internas que chamam a pessoa com @ e ainda não tiveram resposta dela.
@@ -405,7 +405,7 @@
     secoes.push({
       id: 'responder', titulo: 'Responder agora', vazio: 'Ninguém esperando resposta. Bom trabalho.',
       itens: pega(abertos.filter((n) => CRM.aguardandoEquipe(n)).sort((a, b) => ultimaDaFamilia(a).em - ultimaDaFamilia(b).em)
-        .map((n) => { const m = ultimaDaFamilia(n); return { n, quando: CRM.rel(m.em), motivo: `${m.audio ? 'Mandou um áudio' : 'Escreveu'} ${CRM.rel(m.em)}: “${trecho(m.texto)}”`, acao: ['abrir-conversa', 'Responder'] }; })),
+        .map((n) => { const m = ultimaDaFamilia(n); return { n, quando: CRM.rel(m.em), prazo: CRM.atendimento ? CRM.atendimento.prazo(n) : null, motivo: `${m.audio ? 'Mandou um áudio' : 'Escreveu'} ${CRM.rel(m.em)}: “${trecho(m.texto)}”`, acao: ['abrir-conversa', 'Responder'] }; })),
     });
     const hoje = reservas(u).filter((a) => a.inicio >= inicioDoDia(agora) && a.inicio < fimDoDia && a.inicio > agora - 2 * HORA && (equipe || a.n.dono === p.nome)).sort((a, b) => a.inicio - b.inicio);
     secoes.push({
@@ -442,10 +442,10 @@
     const htmlItem = (x, secao) => {
       const c = contato(x.n.contatoId);
       const f = frente(x.n.frente);
-      return `<li class="tarefa">
+      return `<li class="tarefa ${x.prazo ? 'tarefa-sla-' + x.prazo.nivel : ''}">
         <div class="tarefa-principal">
           <p class="tarefa-linha"><button type="button" class="tarefa-nome" data-acao="abrir-negocio" data-id="${x.n.id}">${esc(c.responsavel)}</button>
-            <span class="selo selo-chance-${x.n.chance}">${ROTULO_CHANCE[x.n.chance]}</span></p>
+            <span class="selo selo-chance-${x.n.chance}">${ROTULO_CHANCE[x.n.chance]}</span>${x.prazo ? CRM.atendimento.seloPrazoHTML(x.prazo) : ''}</p>
           <p class="tarefa-sub">${esc(CRM.alunoSerie(c))}. ${esc(f.curto)}: ${esc(f.etapas[x.n.etapa].nome)}${equipe ? `. ${esc(x.n.dono || 'Aguarda distribuição')}` : ''}</p>
           <p class="tarefa-agora ${x.atrasado ? 'tarefa-atrasada' : ''}"><span class="visualmente-oculto">Por que agora: </span>${esc(x.motivo)}</p>
           <p class="tarefa-motivo">${ic('ia', 14)}<span>${esc(porQue(x.n))}</span></p>

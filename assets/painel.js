@@ -472,6 +472,8 @@
             </article>`).join('')}</div>
         </section>
 
+        ${CRM.atendimento.configHTML(u)}
+
         <section aria-labelledby="cfg-funis">
           <h2 id="cfg-funis">Funis do ${esc(unidade(u).nome)}</h2>
           <p class="secao-intro">Um funil por frente, com etapas, vocabulário e motivos de perda próprios. Proposta para validar com cada coordenação. ${esc(D.FRENTES.filter((f) => !f.unidades.includes(u)).map((f) => `${f.nome} fica no ${f.unidades.map((x) => unidade(x).nome).join(' e no ')}`).join('; '))}.</p>
@@ -751,6 +753,31 @@
       criterio: 'Quantas turmas foram indicadas, quantas viraram matrícula, quanto isso soma por mês e quanto veio de sugestão da IA. O MAG PAS entra nos indicadores como as outras frentes.',
       mostrar: () => { CRM.ir({ perfil: 'helena', tela: 'painel' }); const g = document.querySelector('[aria-labelledby="g-turmas-t"]'); if (g) g.scrollIntoView({ block: 'center' }); },
     },
+    /* Vindo da versão em Angular: entrada, aprovações, atendimento e cores de alerta */
+    {
+      onda: 4, titulo: 'Página de entrada', status: 'configurar',
+      criterio: 'A equipe entra por uma página com a marca do MAG. No protótipo, “Entrar como…” troca a senha por um clique e mostra, ao lado, o que cada perfil pode e não pode fazer.',
+      como: 'Passe o mouse sobre cada pessoa e depois clique em uma delas. “Sair”, no alto, volta para cá.',
+      mostrar: () => { CRM.fecharRoteiro(); document.querySelector('[data-acao="sair"]').click(); },
+    },
+    {
+      onda: 4, titulo: 'Aprovações: tela própria', status: 'desenvolver',
+      criterio: 'Bolsa, desconto e vaga numa fila só. A equipe pede pelo card ou pela conversa, e a gerência aprova ou recusa escrevendo o texto que pode ir para a família. A IA passa a sugerir só esse texto.',
+      como: 'Escreva o que pode ser dito à família e clique em “Aprovar”. Depois, como Ana, abra o card de uma família e use “Pedir aprovação da gerência”.',
+      mostrar: () => CRM.ir({ perfil: 'juliana', tela: 'aprovacoes' }),
+    },
+    {
+      onda: 4, titulo: 'Atendimento: prazos, horários e follow-up', status: 'configurar',
+      criterio: 'A gerência define o prazo da primeira resposta e das seguintes, o horário de atendimento de cada dia, o horário de silêncio e o número de tentativas de follow-up. O prazo conta só o horário de atendimento.',
+      como: 'Mude o prazo das mensagens seguintes para 30 minutos e volte ao funil: os selos mudam na hora.',
+      mostrar: () => { CRM.ir({ perfil: 'juliana', tela: 'config' }); const s = document.querySelector('#cfg-atendimento'); if (s) s.scrollIntoView({ block: 'start' }); },
+    },
+    {
+      onda: 4, titulo: 'Cores de alerta', status: 'desenvolver',
+      criterio: 'Verde, no prazo; amarelo, na metade do prazo; vermelho, prazo vencido; vermelho cheio, gerência avisada; ciano, esfriando. As cores aparecem no funil, nas conversas, no Meu dia e no contador do menu, sempre com ícone e texto.',
+      como: 'Em Conversas, a lista e o cabeçalho mostram o mesmo selo. Fora do horário de atendimento, o prazo fica em pausa.',
+      mostrar: () => CRM.ir({ perfil: 'ana', tela: 'funil', frente: 'prepcm' }),
+    },
   ];
 
   // Leva a gaveta até uma seção (resumo, perfil, documentos, linha do tempo).
@@ -820,7 +847,10 @@
         <ol class="roteiro-passos roteiro-passos-onda" style="counter-reset: passo ${PASSOS.filter((s) => !s.onda || s.onda === 1).length}">${PASSOS.map((s, i) => (s.onda === 2 ? passoHTML(s, i) : '')).join('')}</ol>
         <h3 class="roteiro-onda">Trilha do MAG: MAG PAS e turmas complementares</h3>
         <p class="roteiro-intro">Pedido da MAG depois da segunda onda, desenhado a partir da trilha do site 2027: o MAG PAS como frente própria e a Fênix, a Aceleração e o Reforço como turmas que se somam ao card.</p>
-        <ol class="roteiro-passos roteiro-passos-onda" style="counter-reset: passo ${PASSOS.filter((s) => !s.onda || s.onda < 3).length}">${PASSOS.map((s, i) => (s.onda === 3 ? passoHTML(s, i) : '')).join('')}</ol>`;
+        <ol class="roteiro-passos roteiro-passos-onda" style="counter-reset: passo ${PASSOS.filter((s) => !s.onda || s.onda < 3).length}">${PASSOS.map((s, i) => (s.onda === 3 ? passoHTML(s, i) : '')).join('')}</ol>
+        <h3 class="roteiro-onda">Da versão em Angular: entrada, aprovações e atendimento</h3>
+        <p class="roteiro-intro">O que a versão em Angular, Spring Boot e Postgres trouxe de novo e voltou para o protótipo, para validar com a MAG.</p>
+        <ol class="roteiro-passos roteiro-passos-onda" style="counter-reset: passo ${PASSOS.filter((s) => !s.onda || s.onda < 4).length}">${PASSOS.map((s, i) => (s.onda === 4 ? passoHTML(s, i) : '')).join('')}</ol>`;
     },
   };
 })();

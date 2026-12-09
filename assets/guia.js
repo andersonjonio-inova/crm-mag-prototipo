@@ -668,8 +668,8 @@
     }, 280);
   });
 
-  CRM.guia = { abrir: mostrarMenu };
-
-  // Primeira visita: o guia se apresenta sozinho, uma vez.
-  if (!progresso.visto) setTimeout(() => { if (!dlg.open && !gaveta().open && !$('#dialogo').open) mostrarMenu(); }, 600);
+  // Primeira visita: o guia se apresenta sozinho, uma vez, depois que a pessoa passa pela página de entrada.
+  const primeiraVisita = () => { if (!progresso.visto && CRM.S.ui.entrou) setTimeout(() => { if (!dlg.open && !gaveta().open && !$('#dialogo').open) mostrarMenu(); }, 600); };
+  CRM.guia = { abrir: mostrarMenu, primeiraVisita };
+  primeiraVisita();
 })();

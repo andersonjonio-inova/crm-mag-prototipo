@@ -41,6 +41,8 @@
     relogio: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     trilha: '<circle cx="5" cy="18" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="6" r="2"/><path d="M6.6 16.6l3.8-3.2M13.6 10.6l3.8-3.2"/>',
     mais: '<path d="M12 5v14M5 12h14"/>',
+    aprovacoes: '<path d="M12 3.5l7 2.6v5.4c0 4.3-2.8 7.6-7 9-4.2-1.4-7-4.7-7-9V6.1z"/><path d="M8.8 12.2l2.3 2.3 4.2-4.4"/>',
+    sair: '<path d="M14 4.5h4.5v15H14"/><path d="M4.5 12H14M10 7.5L14.5 12 10 16.5"/>',
   };
   CRM.icone = (nome, tam) => `<svg class="icone" viewBox="0 0 24 24" width="${tam || 20}" height="${tam || 20}" aria-hidden="true" focusable="false">${ICONES[nome] || ''}</svg>`;
   const icone = CRM.icone;
@@ -48,9 +50,9 @@
   /* ---------- Navegação e permissões ---------- */
   function menu(p) {
     const base = [['funil', 'Funil'], ['conversas', 'Conversas'], ['agenda', 'Agenda'], ['contatos', 'Contatos']];
-    if (p.papel === 'manager') return [['meudia', 'Meu dia'], ...base, ['campanhas', 'Campanhas'], ['painel', 'Painel da unidade'], ['ia', 'IA da unidade'], ['config', 'Configurações']];
-    if (p.papel === 'admin') return [['painel', 'Painel do grupo'], ...base, ['campanhas', 'Campanhas'], ['ia', 'IA'], ['config', 'Configurações']];
-    return [['meudia', 'Meu dia'], ...base];
+    if (p.papel === 'manager') return [['meudia', 'Meu dia'], ...base, ['aprovacoes', 'Aprovações'], ['campanhas', 'Campanhas'], ['painel', 'Painel da unidade'], ['ia', 'IA da unidade'], ['config', 'Configurações']];
+    if (p.papel === 'admin') return [['painel', 'Painel do grupo'], ...base, ['aprovacoes', 'Aprovações'], ['campanhas', 'Campanhas'], ['ia', 'IA'], ['config', 'Configurações']];
+    return [['meudia', 'Meu dia'], ...base, ['aprovacoes', 'Aprovações']];
   }
   const podeEditar = (p) => p.papel !== 'viewer';
   const ehGestao = (p) => p.papel === 'manager' || p.papel === 'admin';
@@ -58,6 +60,7 @@
   CRM.ir = function (dest) {
     const ui = CRM.S.ui;
     if (dest.perfil) {
+      ui.entrou = true;
       ui.perfilId = dest.perfil;
       const p = perfil();
       if (!p.unidades.includes(ui.unidade)) ui.unidade = p.unidades[0];
@@ -113,9 +116,18 @@
     const p = perfil();
     const u = unidadeAtiva();
     const tela = CRM.S.ui.tela;
-    const aguardando = CRM.negociosDaUnidade(p, u).filter((n) => n.status === 'aberto' && CRM.S.mensagens[n.id] && CRM.aguardandoEquipe(n)).length;
+    const esperando = CRM.negociosDaUnidade(p, u).filter((n) => n.status === 'aberto' && CRM.S.mensagens[n.id] && CRM.aguardandoEquipe(n));
+    const aguardando = esperando.length;
+    // O contador das conversas fica vermelho quando alguma família passou do prazo de resposta.
+    const vencidas = esperando.filter((n) => CRM.atendimento.estourado(CRM.atendimento.prazo(n))).length;
+    const pedidos = CRM.aprov.pendentesDaUnidade(p, u);
+    const contador = (id) => {
+      if (id === 'conversas' && aguardando) return `<span class="contador ${vencidas ? 'contador-vencido' : ''}" aria-label="${aguardando} aguardando resposta${vencidas ? `, ${vencidas} com o prazo vencido` : ''}">${aguardando}</span>`;
+      if (id === 'aprovacoes' && pedidos) return `<span class="contador" aria-label="${pedidos} ${pedidos === 1 ? 'pedido esperando' : 'pedidos esperando'} decisão">${pedidos}</span>`;
+      return '';
+    };
     $('#trilho').innerHTML = `
-      <div class="marca"><span class="marca-mag"><span class="marca-cr">CR</span>MAG</span><span class="marca-sub">MAG Educacional</span></div>
+      <div class="marca">${CRM.logoMAG(30)}<span class="marca-mag"><span class="marca-cr">CR</span>MAG</span><span class="marca-sub">MAG Educacional</span></div>
       <div class="unidade-atual">
         ${p.unidades.length > 1
           ? `<label for="sel-unidade">Unidade</label><select id="sel-unidade" data-change="unidade">${p.unidades.map((x) => `<option value="${x}" ${x === u ? 'selected' : ''}>${esc(unidade(x).nome)}</option>`).join('')}</select>`
@@ -123,7 +135,7 @@
       </div>
       <nav class="menu" aria-label="Principal">
         <ul>${menu(p).map(([id, nome]) => `<li><button type="button" class="menu-item" data-acao="ir" data-tela="${id}" ${tela === id ? 'aria-current="page"' : ''}>
-          ${icone(id === 'painel' ? 'painel' : id)}<span>${esc(nome)}</span>${id === 'conversas' && aguardando ? `<span class="contador" aria-label="${aguardando} aguardando resposta">${aguardando}</span>` : ''}</button></li>`).join('')}</ul>
+          ${icone(id === 'painel' ? 'painel' : id)}<span>${esc(nome)}</span>${contador(id)}</button></li>`).join('')}</ul>
       </nav>
       <div class="quem">
         <span class="avatar avatar-claro" aria-hidden="true">${esc(iniciais(p.nome))}</span>
@@ -141,6 +153,7 @@
     campanhas: () => ['Campanhas', unidade(unidadeAtiva()).nome],
     painel: () => (perfil().papel === 'admin' ? ['Painel do grupo', 'MAG Educacional, todas as unidades'] : ['Painel da unidade', unidade(unidadeAtiva()).nome]),
     config: () => ['Configurações', unidade(unidadeAtiva()).nome],
+    aprovacoes: () => ['Aprovações', `Bolsa, desconto e vaga no ${unidade(unidadeAtiva()).nome}`],
   };
 
   function renderTopo() {
@@ -153,6 +166,7 @@
         </label>
         <button type="button" class="btn" data-acao="abrir-guia">${icone('guia')}<span>Guia</span></button>
         <button type="button" class="btn" data-acao="abrir-roteiro" aria-expanded="${!$('#roteiro').hidden}" aria-controls="roteiro">${icone('roteiro')}<span>Roteiro</span></button>
+        <button type="button" class="btn" data-acao="sair" title="Sair e escolher outra pessoa">${icone('sair')}<span>Sair</span></button>
       </div>`;
   }
 
@@ -165,6 +179,16 @@
   const juntarUnidades = (ids) => ids.map((id) => unidade(id).nome).join(' e no ');
 
   CRM.render = function () {
+    // Antes de tudo, a página de entrada: a pessoa escolhe com que perfil quer ver o CRMAG.
+    const entrada = $('#entrada');
+    if (!CRM.S.ui.entrou) {
+      document.body.classList.add('na-entrada');
+      entrada.hidden = false;
+      entrada.innerHTML = CRM.entrada.html();
+      document.title = 'Entrar: CRMAG (protótipo)';
+      return;
+    }
+    if (!entrada.hidden) { document.body.classList.remove('na-entrada'); entrada.hidden = true; entrada.innerHTML = ''; }
     const p = perfil();
     const permitidas = menu(p).map((m) => m[0]);
     if (!permitidas.includes(CRM.S.ui.tela)) CRM.S.ui.tela = permitidas[0];
@@ -195,6 +219,7 @@
     const c = contato(n.contatoId);
     const f = frente(n.frente);
     const esfr = CRM.esfriando(n);
+    const pz = CRM.atendimento.prazo(n);
     // A turma vem da série: PAS 1, 2 ou 3 no MAG PAS; 3º, 4º, 5º ou 9º Turbo no Prep. Colégios Militares.
     const turma = n.frente === 'pas' && CRM.trilha ? CRM.trilha.turmaPAS(c.serie) : n.frente === 'prepcm' ? D.turmaTurbo(c.serie) : null;
     const aluno = `${CRM.alunoSerie(c)}${turma ? ', ' + turma : ''}${n.objetivo && n.objetivo !== 'Ensino regular' ? ', objetivo ' + n.objetivo : ''}`;
@@ -211,9 +236,9 @@
     const m = CRM.comp.mostra;
     const alertas = m('alertas') ? `${esfr ? `<span class="selo selo-frio">${icone('frio', 14)}Esfriando ${esc(CRM.rel(CRM.ultimaAtividade(n)))}</span>` : ''}
         ${n.aguardandoAprovacao ? '<span class="selo selo-aprovacao">Aguardando aprovação</span>' : ''}
-        ${CRM.S.mensagens[n.id] && CRM.aguardandoEquipe(n) ? '<span class="selo selo-resposta">Família aguardando</span>' : ''}` : '';
+        ${pz ? CRM.atendimento.seloPrazoHTML(pz) : ''}` : '';
     const selos = `${m('chance') ? `<span class="selo selo-chance-${n.chance}">${rotuloChance(n.chance)}</span>` : ''}${alertas}${CRM.comp.seloDocumentosHTML(n)}`;
-    return `<article class="cartao ${esfr ? 'cartao-frio' : ''} ${CRM.comp.compacto() ? 'cartao-compacto' : ''}" data-id="${n.id}" data-acao="abrir-negocio" ${arrastavel ? 'draggable="true"' : ''}>
+    return `<article class="cartao ${esfr ? 'cartao-frio' : ''} ${pz ? 'cartao-sla-' + pz.nivel : ''} ${CRM.comp.compacto() ? 'cartao-compacto' : ''}" data-id="${n.id}" data-acao="abrir-negocio" ${arrastavel ? 'draggable="true"' : ''}>
       <div class="cartao-topo">
         <button type="button" class="cartao-nome" data-acao="abrir-negocio" data-id="${n.id}">${esc(c.responsavel)}</button>
         ${m('dono') ? `<span class="avatar" title="Atendido por ${esc(n.dono || 'ninguém ainda')}">${esc(n.dono ? iniciais(n.dono) : '?')}<span class="visualmente-oculto">Atendido por ${esc(n.dono || 'ninguém ainda')}</span></span>` : ''}
@@ -276,6 +301,7 @@
       </div>
       ${CRM.comp.barraVisoesHTML({ mostrando: abertos.length, total: abertosTodos.length })}
       <p class="dica-funil">Arraste os cards entre as etapas, ou abra o card e use “Mover para”. Nesta frente, o lead se chama ${esc(f.lead.toLowerCase())}. A soma de cada coluna usa mensalidades de referência, valores de exemplo que a MAG ainda vai confirmar.</p>
+      <div class="legenda-linha"><span>Cores de alerta:</span>${CRM.atendimento.legendaHTML()}</div>
       <div class="quadro" id="quadro">
         <svg class="percurso" aria-hidden="true" focusable="false" height="36"></svg>
         <div class="quadro-colunas">${colunas}</div>
@@ -380,10 +406,11 @@
 
         ${n.aguardandoAprovacao ? `<div class="aprovacao" role="status">
           <p><strong>Aguardando aprovação da gerência:</strong> ${esc(n.aguardandoAprovacao)}.</p>
-          ${ehGestao(p) ? `<div class="acoes-linha"><button type="button" class="btn-primario" data-acao="aprovar" data-id="${n.id}">Aprovar</button><button type="button" class="btn" data-acao="recusar" data-id="${n.id}">Recusar</button></div>`
+          ${ehGestao(p) ? `<div class="acoes-linha"><button type="button" class="btn-primario" data-acao="aprovar" data-id="${n.id}">Aprovar</button><button type="button" class="btn" data-acao="recusar" data-id="${n.id}">Recusar</button><button type="button" class="btn-texto" data-acao="ir-aprovacoes">Escrever o texto para a família</button></div>`
             : `<p class="nota">${esc(D.GERENTE[n.unidade])} recebeu o pedido pelo WhatsApp. A IA não oferece nada até a decisão.</p>
               <button type="button" class="btn-texto" data-acao="ver-whats-aprovacao" data-id="${n.id}">${icone('celular', 16)}Ver o pedido no WhatsApp de ${esc(primeiroNome(D.GERENTE[n.unidade]))}</button>`}
         </div>` : ''}
+        ${aberto && podeEditar(p) && !n.aguardandoAprovacao ? `<p class="pedir-aprovacao"><button type="button" class="btn-texto" data-acao="pedir-aprovacao-card" data-id="${n.id}">${icone('aprovacoes', 16)}Pedir aprovação da gerência (bolsa, desconto ou vaga)</button></p>` : ''}
         ${!n.aguardandoAprovacao && n.decisao ? `<p class="decisao decisao-${n.decisao.aprovado ? 'ok' : 'nao'}">${icone(n.decisao.aprovado ? 'ok' : 'falha', 16)}<span><strong>${n.decisao.aprovado ? 'Aprovado' : 'Recusado'} por ${esc(n.decisao.por)}${n.decisao.via === 'WhatsApp' ? ' pelo WhatsApp' : ''}</strong>, ${esc(CRM.quando(n.decisao.em))}: ${esc(n.decisao.texto)}</span></p>` : ''}
         ${CRM.comp.pesquisaHTML(n)}
 
@@ -393,7 +420,8 @@
           ${n.followup ? (CRM.aguardandoEquipe(n)
             ? '<div class="followup"><p><strong>Follow-up em espera:</strong> a família respondeu e aguarda a equipe.</p></div>'
             : `<div class="followup">
-            <p><strong>Follow-up automático ${n.followup.pausado ? 'pausado' : esc(CRM.quando(n.followup.em))}</strong>, se a família não responder antes.</p>
+            <p><strong>Follow-up automático ${n.followup.pausado ? 'pausado' : esc(CRM.quando(CRM.atendimento.ajustarSilencio(n.followup.em, n.unidade)))}</strong>, se a família não responder antes.</p>
+            <p class="nota">${!n.followup.pausado && CRM.atendimento.ajustarSilencio(n.followup.em, n.unidade) !== n.followup.em ? `Venceria ${esc(CRM.quando(n.followup.em))}, no horário de silêncio: fica para o próximo horário permitido. ` : ''}Até ${CRM.atendimento.de(n.unidade).tentativas} ${CRM.atendimento.de(n.unidade).tentativas === 1 ? 'tentativa' : 'tentativas'} por família; depois, o sistema sugere marcar como perdido.</p>
             <p class="followup-previa">“${esc(CRM.followupTexto(n))}”</p>
             ${podeEditar(p) ? `<button type="button" class="btn-texto" data-acao="pausar-followup" data-id="${n.id}">${n.followup.pausado ? 'Retomar follow-up' : 'Pausar follow-up'}</button>` : ''}
           </div>`) : ''}
@@ -681,12 +709,13 @@
         const c = contato(n.contatoId);
         const ultima = ultimaFala(msgs);
         const aguardando = CRM.aguardandoEquipe(n);
-        return `<li><button type="button" class="item-conversa" data-acao="selecionar-conversa" data-id="${n.id}" ${atual && atual.id === n.id ? 'aria-current="true"' : ''}>
+        const pz = CRM.atendimento.prazo(n);
+        return `<li><button type="button" class="item-conversa ${pz ? 'item-sla-' + pz.nivel : ''}" data-acao="selecionar-conversa" data-id="${n.id}" ${atual && atual.id === n.id ? 'aria-current="true"' : ''}>
           <span class="avatar" aria-hidden="true">${esc(iniciais(c.responsavel))}</span>
           <span class="item-conversa-texto">
             <span class="item-conversa-linha"><span class="item-conversa-nome">${esc(c.responsavel)}</span><span class="item-conversa-hora">${esc(CRM.rel(ultima.em))}</span></span>
             <span class="item-conversa-previa">${ultima.de === 'equipe' ? 'Você: ' : ''}${esc(CRM.textoMsg(ultima))}</span>
-            <span class="item-conversa-linha"><span class="item-conversa-frente">${esc(frente(n.frente).curto)}</span>${aguardando ? '<span class="selo selo-resposta">Aguardando você</span>' : ''}</span>
+            <span class="item-conversa-linha"><span class="item-conversa-frente">${esc(frente(n.frente).curto)}</span>${pz ? CRM.atendimento.seloPrazoHTML(pz) : aguardando ? '<span class="selo selo-resposta">Aguardando você</span>' : ''}</span>
           </span>
         </button></li>`;
       }).join('') || '<li class="vazio-curto">Nenhuma conversa neste filtro.</li>'}</ul>
@@ -731,6 +760,7 @@
           <div>
             <h2 id="conv-titulo">${esc(c.responsavel)}</h2>
             <p>${esc(f.nome)}: ${esc(atual.status === 'aberto' ? f.etapas[atual.etapa].nome : 'Matrícula registrada')}. ${esc(CRM.alunoSerie(c))}.</p>
+            ${CRM.atendimento.prazo(atual) ? `<p class="conversa-prazo">${CRM.atendimento.seloPrazoHTML(CRM.atendimento.prazo(atual))}</p>` : ''}
           </div>
           <button type="button" class="btn" data-acao="abrir-negocio" data-id="${atual.id}">Abrir card</button>
         </header>

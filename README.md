@@ -6,6 +6,7 @@ Todos os dados são fictícios. Nenhuma mensagem é enviada, e a IA é simulada 
 
 ## Como usar
 
+- O protótipo abre na **página de entrada**: clique em uma pessoa em "Entrar como…" para entrar com o perfil dela, sem senha. "Sair", no alto, volta para lá.
 - Na primeira visita, o **Guia** se apresenta e mostra cada parte do sistema. Ele fica depois no botão Guia, no alto da tela.
 - **Ver como** troca a pessoa que está usando o sistema, para ver o que cada papel enxerga:
   - atendente da Asa Norte
@@ -39,9 +40,17 @@ Todos os dados são fictícios. Nenhuma mensagem é enviada, e a IA é simulada 
 - **O Método Turbo é o método do Prep. Colégios Militares**, não uma frente à parte. O card mostra a turma pela série (3º, 4º, 5º ou 9º Turbo), e a família entra pela Prova de Bolsas, agendada na Agenda da unidade. Na transferência entre unidades, a família pode mudar de frente na mesma passagem.
 - O que você muda fica salvo só no seu navegador. Para voltar ao início, use "Restaurar dados da demonstração", dentro do Roteiro.
 
+## Novidades de 09/12/2026
+
+- **Aprovações**: tela própria para bolsa, desconto e vaga. A gerência escreve o texto que pode ir para a família.
+- **Atendimento e follow-up**, em Configurações: prazos de resposta, horário de atendimento, horário de silêncio e número de tentativas.
+- **Cores de alerta** no funil, nas conversas e no Meu dia: verde (no prazo), amarelo (metade do prazo), vermelho (prazo vencido) e ciano (esfriando).
+
+No Roteiro, são os passos 38 a 41.
+
 ## Documentação
 
-A descrição detalhada de cada tela e funcionalidade, com as regras da IA, o que é simulado e o mapa dos 37 passos do roteiro, está em [FUNCIONALIDADES.md](FUNCIONALIDADES.md).
+A descrição detalhada de cada tela e funcionalidade, com as regras da IA, o que é simulado e o mapa dos passos 1 a 37 do roteiro, está em [FUNCIONALIDADES.md](FUNCIONALIDADES.md).
 
 ## Rodar no computador
 
